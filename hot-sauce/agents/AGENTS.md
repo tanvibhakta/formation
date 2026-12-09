@@ -12,7 +12,9 @@
 - **`open` every image.** After producing a screenshot, diagram, or visual comparison, run `open "<abs-path>"` — files delivered only via `SendUserFile` are not reliably viewable in her setup.
 
 ## Browser Use
-- **Codex handles browser use; any other agent delegates to it via `codex exec`.**
+- **Anything opened for Tanvi opens in her signed-in alt.inc Chrome profile (`Profile 1` on the Mac mini, `Profile 2` on the laptop):** `open -na "Google Chrome" --args --profile-directory="Profile 1" "<url>"` (on the mini). Never launch Chrome with a fresh or temporary `--user-data-dir` for a page she will see or sign into, and never copy her profile; the copy carries none of her sign-ins.
+- **A page that needs her sign-in is driven only through Claude in Chrome in that profile.** Chrome refuses automation of its default data directory, so Playwright, CDP and Codex cannot reach her real profile. The extension is installed in that profile on the Mac Mini. When your own session has no `mcp__claude-in-chrome__*` tools (often: she is steering it from the Claude app on another device, so she can't run `/chrome` or click anything on the Mac), start a headless Claude on the Mac that has them, without asking her: `claude -p --chrome --allowedTools "mcp__claude-in-chrome,ToolSearch,Write" -- "<task>"`, run in the background, with the task telling it to write its report to a file. Never fall back to a separate profile, and never tell her to type `/chrome` when she is remote.
+- **Codex handles all other browser use (public pages, our own previews); any other agent delegates to it via `codex exec`.**
 - **Run Playwright with Chrome with elevated permissions from the first attempt.** Chrome always aborts at startup in the Codex sandbox, even headless, and each attempt leaves a macOS crash dialog and wastes a retry.
 
 ## Evidence Before Code

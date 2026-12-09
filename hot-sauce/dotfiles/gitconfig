@@ -21,3 +21,6 @@
 	gpgsign = true
 [url "git@github.com:"]
 	insteadOf = https://github.com/
+[include]
+	# Per-machine overrides (e.g. a different signing key), never tracked.
+	path = ~/.gitconfig.local
