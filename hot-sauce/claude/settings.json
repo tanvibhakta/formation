@@ -185,7 +185,8 @@
   "preferredNotifChannel": "terminal_bell",
   "terminalProgressBarEnabled": true,
   "remoteControlAtStartup": true,
-  "agentPushNotifEnabled": true,
+  "agentPushNotifEnabled": false,
+  "inputNeededNotifEnabled": true,
   "skipAutoPermissionPrompt": true,
   "voiceEnabled": false
 }
