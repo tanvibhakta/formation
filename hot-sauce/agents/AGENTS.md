@@ -23,7 +23,7 @@
 ## Shell And Tooling
 - **Use `rg`, never `grep`, for code search — and never pass `-r`.** `rg` recurses by default; `-r` is `--replace`, so `rg -rn foo` silently rewrites every match to the literal `n`. The output reads as mangled data rather than as a mistake.
 - **Never pipe a gate command through `tail`/`head` inside an `&&` chain.** A pipeline's exit status is the last command's, so `bun run check | tail -3` reports `tail`'s success and the chain proceeds over a real failure. Run the gate bare and redirect, or capture to a file and inspect after the exit check.
-- **The `block-sed-awk` hook blocks only file-writing forms** — `sed -i`, `awk -i inplace`, `perl -i`, or sed/awk redirected to a file. Read-only `sed -n` / `awk` filters pass, in Claude Code and Codex alike (one shared script). Edit files with the Edit tool; view a file's line range with Read offset/limit.
+- **Compact on purpose, never automatically.** Auto-compaction is off (a `PreCompact` hook refuses the automatic trigger; a manual `/compact` still runs). At a natural point, such as a task just finished, before filing an issue or starting a new piece of work, or when the topic changes, offer a short handoff: what was decided, what is in flight with links, and what is next. Then ask her to run `/compact <focus>` or start a new session from the handoff. Don't wait for the context limit: by then the session can no longer summarise itself cleanly.
 - **Scratch files go in `~/Code/llm-workspace/YYYYMMDD-<task>/`, never `/tmp`** — a reboot wiped `/tmp` mid-task. Every hand-off filename carries `$(date +%Y%m%d-%H%M%S)-$$`, because concurrent sessions collide on fixed names.
 
 ## Background Commands

@@ -101,7 +101,10 @@
       "mcp__plugin_slack_slack__slack_read_thread",
       "mcp__plugin_slack_slack__slack_read_file",
       "mcp__plugin_slack_slack__slack_search_public_and_private",
-      "mcp__plugin_slack_slack__slack_send_message"
+      "mcp__plugin_slack_slack__slack_send_message",
+      "Bash(claude mcp add *)",
+      "Bash(claude mcp list*)",
+      "Bash(git worktree add *)"
     ],
     "deny": [],
     "ask": [],
@@ -117,7 +120,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME/.claude/hooks/block-sed-awk.sh\"",
+            "command": "\"$HOME/.claude/hooks/block-vibechk-main-commit.sh\"",
             "timeout": 5
           }
         ]
@@ -144,6 +147,18 @@
             "type": "command",
             "command": "\"$HOME/.claude/hooks/chrome-mcp-reap.sh\" session",
             "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "matcher": "auto",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.claude/hooks/block-auto-compact.sh\"",
+            "timeout": 5
           }
         ]
       }
@@ -188,5 +203,6 @@
   "agentPushNotifEnabled": false,
   "inputNeededNotifEnabled": true,
   "skipAutoPermissionPrompt": true,
-  "voiceEnabled": false
+  "voiceEnabled": false,
+  "theme": "auto"
 }
