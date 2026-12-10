@@ -139,6 +139,25 @@ if [ "$shadow_found" -eq 0 ]; then
 fi
 
 ###############################################################################
+# SCRIPTS
+# Links hot-sauce/bin/<name> → ~/.local/bin/<name> (on PATH via zprofile)
+###############################################################################
+echo ""
+echo "  ── Scripts ──"
+mkdir -p "$HOME/.local/bin"
+for src in "$HOTSAUCE_DIR"/bin/*(N); do
+    dst="$HOME/.local/bin/$(basename "$src")"
+    if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then
+        print_success_muted "$(basename "$src") already linked"
+    elif [ -e "$dst" ]; then
+        print_warning "~/.local/bin/$(basename "$src") exists and is not ours; left unchanged"
+    else
+        ln -s "$src" "$dst"
+        print_success "Linked $(basename "$src") into ~/.local/bin"
+    fi
+done
+
+###############################################################################
 # GH CLI CONFIG
 # gh stores auth separately in hosts.yml, so config.yml is safe to symlink
 ###############################################################################
