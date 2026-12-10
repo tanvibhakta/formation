@@ -1,0 +1,27 @@
+#!/bin/zsh
+# Opens a Claude Code session in the Claude desktop app with a task already typed
+# in. Use it for work that needs computer use: desktop sessions can see the screen
+# and click; terminal sessions cannot.
+#
+#   claude-desktop-task [-C <folder>] "<task>"
+#   echo "<task>" | claude-desktop-task
+#
+# The link only fills in the composer. A person confirms the folder and presses
+# send; the desktop app never runs a linked prompt on its own.
+# One-time setup per Mac: Claude > Settings > Capabilities > Enable computer use,
+# then allow Claude under Accessibility and Screen Recording (macOS 14+).
+# Link format: https://support.claude.com/en/articles/14729294-open-claude-desktop-with-a-link
+set -euo pipefail
+
+folder=$PWD
+if [[ ${1:-} == -C ]]; then folder=${2:?folder missing}; shift 2; fi
+folder=${folder:A}
+[[ -d $folder ]] || { print -u2 "not a folder: $folder"; exit 1; }
+
+if (( $# )); then task="$*"; else task=$(cat); fi
+[[ -n $task ]] || { print -u2 'usage: claude-desktop-task [-C <folder>] "<task>"'; exit 1; }
+# The app truncates q at about 14,000 characters.
+(( ${#task} <= 14000 )) || { print -u2 "task is ${#task} characters; the link keeps about 14,000"; exit 1; }
+
+uri() { printf %s "$1" | jq -sRr @uri; }
+open "claude://code/new?q=$(uri "$task")&folder=$(uri "$folder")"
