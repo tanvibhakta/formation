@@ -70,6 +70,11 @@ The update check takes about a minute before the first prompt, mostly asking Hom
 An app's version is read from the app itself in `/Applications`, not from Homebrew's record, because most apps update themselves. Homebrew then only offers an upgrade when it really has something newer.
 
 Release notes come from, in order: a small hand-kept map of URLs for vendors whose changelog isn't worth scraping (webstorm, alfred, 1password, etc.), a GitHub releases page when the project's repo is known, a cask's own Sparkle appcast, the Mac App Store page, or finally the project's homepage - whichever resolves first. When one is fetchable, a short inline excerpt is shown alongside the link.
+
+### Packages from a third-party tap
+
+To install something that isn't in Homebrew's own catalogue, write its full name in `swag/brews` or `swag/casks`: `user/tap/name` (for example `fuzzyideas/tap/barglider`). `./slay` adds the tap and tells Homebrew to trust that one package, not the whole tap, before installing it. Use the same full name with `./slay update <name>`.
+
 ## What it sets up
 The setup process will install:
 
