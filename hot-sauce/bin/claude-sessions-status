@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""Show which Claude Code sessions on this Mac are archived, ghosts, or safe to resume.
+
+    claude-sessions-status                      report only; changes nothing
+    claude-sessions-status --end-archived       also end sessions archived in the Claude app
+    claude-sessions-status --resumable <id>...  print the ids among <id>... that may be resumed
+
+Why: archiving a Remote Control session in the Claude app disconnects it but leaves
+the local process running (anthropics/claude-code#94780). Claude Code has no
+documented "archived" field, so this reads the one local trace: the transcript line
+"Remote Control disconnected — this session was ended or archived ... (code 4090)".
+A prompt typed after that line means the person reopened it. A resume with
+--remote-control also reopens it in the app, so that alone does not count.
+
+Report sections:
+  ghosts                 background sessions listed as working/blocked with no process.
+                         Shows the worktree's uncommitted and unpushed work. Prints a
+                         `claude rm` command only when the worktree is clean and pushed;
+                         `claude rm` refuses an unsafe worktree on its own as well.
+  archived, still running  archived in the app, process alive. --end-archived sends
+                         SIGTERM to the pid (conversation and worktree are kept;
+                         `claude --resume <id> --remote-control` brings it back).
+                         Background ones get `claude stop`.
+
+This script never removes a worktree or a session.
+"""
+import glob, json, os, signal, subprocess, sys
+
+ARCHIVED = "(code 4090)"
+
+
+def transcript(session_id):
+    hits = glob.glob(os.path.expanduser(f"~/.claude/projects/*/{session_id}.jsonl"))
+    return max(hits, key=os.path.getmtime) if hits else None
+
+
+def is_prompt(d):
+    """A message the person typed: not a tool result, status line or notification."""
+    if d.get("type") != "user" or d.get("isMeta") or "toolUseResult" in d:
+        return False
+    content = (d.get("message") or {}).get("content")
+    if isinstance(content, list):
+        content = " ".join(b.get("text", "") for b in content
+                           if isinstance(b, dict) and b.get("type") == "text")
+    text = (content or "").lstrip()
+    return bool(text) and not text.startswith("<")
+
+
+def archived_at(session_id):
+    """Timestamp of the latest archive event if it is newer than the person's last
+    prompt, else None; "no-transcript" when there is no transcript. A resume with
+    --remote-control reopens a session on its own, so only a prompt counts as reopening."""
+    path = transcript(session_id)
+    if not path:
+        return "no-transcript"
+    last_archive = last_prompt = ""
+    with open(path, errors="replace") as f:
+        for line in f:
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            ts = d.get("timestamp") or ""
+            if d.get("type") == "system" and ARCHIVED in str(d.get("content", "")):
+                last_archive = max(last_archive, ts)
+            elif is_prompt(d):
+                last_prompt = max(last_prompt, ts)
+    return last_archive if last_archive and last_archive > last_prompt else None
+
+
+def git(path, *args):
+    r = subprocess.run(["git", "-C", path, *args], capture_output=True, text=True)
+    return r.returncode, r.stdout.strip()
+
+
+def worktree_state(path):
+    """(safe, description). Safe means no uncommitted files and no unpushed commits."""
+    if not path or not os.path.isdir(path):
+        return True, "no worktree"
+    _, dirty = git(path, "status", "--porcelain")
+    _, unpushed = git(path, "log", "--oneline", "HEAD", "--not", "--remotes")
+    parts = []
+    if dirty:
+        parts.append(f"{len(dirty.splitlines())} uncommitted files")
+    if unpushed:
+        parts.append(f"{len(unpushed.splitlines())} unpushed commits")
+    return (not parts), f"{path}: " + (", ".join(parts) if parts else "clean and pushed")
+
+
+def job_worktree(short_id):
+    try:
+        with open(os.path.expanduser(f"~/.claude/jobs/{short_id}/state.json")) as f:
+            return json.load(f).get("worktreePath")
+    except (OSError, ValueError):
+        return None
+
+
+def agents():
+    out = subprocess.run(["claude", "agents", "--json", "--all"],
+                         capture_output=True, text=True, check=True).stdout
+    return json.loads(out)
+
+
+def alive(pid):
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except (ProcessLookupError, TypeError):
+        return False
+    except PermissionError:
+        return True
+
+
+def label(a):
+    name = a.get("name") or ""
+    return f"{a.get('id') or a['sessionId'][:8]}  {name[:60]}"
+
+
+def resumable(ids, listed):
+    running = {a["sessionId"] for a in listed if alive(a.get("pid"))}
+    for sid in ids:
+        state = archived_at(sid)
+        if sid in running:
+            why = "already running"
+        elif state == "no-transcript":
+            why = "no transcript (removed or wrong id)"
+        elif state:
+            why = f"archived in the app at {state}"
+        else:
+            print(sid)
+            continue
+        print(f"skip {sid}: {why}", file=sys.stderr)
+
+
+def main(argv):
+    listed = agents()
+    if argv[:1] == ["--resumable"]:
+        resumable(argv[1:], listed)
+        return
+    end = argv == ["--end-archived"]
+    if argv and not end:
+        sys.exit(__doc__)
+
+    print("Ghosts (listed as working/blocked, no process):")
+    for a in listed:
+        if a.get("kind") != "background" or a.get("state") not in ("working", "blocked"):
+            continue
+        if alive(a.get("pid")):
+            continue
+        safe, desc = worktree_state(job_worktree(a.get("id")))
+        print(f"  {label(a)}\n    {desc}")
+        print(f"    clean up: claude rm {a['id']}" if safe else
+              "    keep: has work that isn't pushed")
+
+    print("\nArchived in the app, still running:")
+    for a in listed:
+        pid = a.get("pid")
+        if not alive(pid):
+            continue
+        when = archived_at(a["sessionId"])
+        if not when or when == "no-transcript":
+            continue
+        print(f"  {label(a)}  pid {pid}, archived {when}")
+        if not end:
+            continue
+        if a.get("kind") == "background":
+            subprocess.run(["claude", "stop", a["id"]])
+            print("    stopped with claude stop")
+        else:
+            os.kill(pid, signal.SIGTERM)
+            print("    ended with SIGTERM")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
