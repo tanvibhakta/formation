@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+	Music Decoy only stops ▶ Play from opening Music while it is running, so
+	start it at every login. The app adds its own login item on first launch,
+	but that first launch runs from a temporary Gatekeeper copy and the login
+	item keeps that dead path; this agent always opens the real one.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.tanvi.music-decoy</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/bin/open</string>
+		<string>-g</string>
+		<string>/Applications/Music Decoy.app</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+</dict>
+</plist>
