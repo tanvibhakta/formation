@@ -1,6 +1,8 @@
 #!/bin/bash
 . "${0%/*}/_log"
-# State: $FAKE/brew-formulae, $FAKE/brew-casks (one name per line).
+# State: $FAKE/brew-formulae, $FAKE/brew-casks (one name per line; a tapped
+# "user/tap/name" is stored by its bare name, as real brew lists it) and
+# $FAKE/brew-taps.
 # Update mode: $FAKE/brew-outdated.json (default: nothing outdated) and
 # $FAKE/brew-info[-cask]-<token>.json (default: no info, exit 1).
 # FAKE_BREW_FAIL: space-separated names whose install/upgrade fails.
@@ -13,7 +15,9 @@ case "$1" in
     file="$FAKE/brew-formulae"
     [ "$1" = "--cask" ] && { file="$FAKE/brew-casks"; shift; }
     fails "$1" && exit 1
-    echo "$1" >> "$file" ;;
+    echo "${1##*/}" >> "$file" ;;
+  tap)
+    if [ -n "$2" ]; then echo "$2" >> "$FAKE/brew-taps"; else cat "$FAKE/brew-taps" 2>/dev/null; fi ;;
   upgrade)
     name="${@: -1}"
     fails "$name" && exit 1 ;;

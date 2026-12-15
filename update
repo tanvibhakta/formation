@@ -169,7 +169,9 @@ detect_outdated_casks() {
 		# token to its replacement and tells us the real token back.
 		info_json=$(brew info --cask --json=v2 "$token" 2>/dev/null)
 		if [ -n "$info_json" ]; then
-			real_token=$(printf '%s' "$info_json" | jq -r '.casks[0].token // empty' 2>/dev/null)
+			# full_token, not token: for a tapped cask ("user/tap/name" in
+			# swag/casks) token is the bare name and would read as a rename.
+			real_token=$(printf '%s' "$info_json" | jq -r '.casks[0].full_token // .casks[0].token // empty' 2>/dev/null)
 			if [ -n "$real_token" ] && [ "$real_token" != "$token" ]; then
 				CASK_RENAMES+=("${token}${REC_SEP}${real_token}")
 			fi
@@ -288,7 +290,8 @@ detect_missing_brews() {
 	local token
 	while IFS= read -r token; do
 		[ -z "$token" ] && continue
-		printf '%s\n' "$installed" | grep -qx "$token" || MISSING_BREWS+=("$token")
+		# brew lists a tapped "user/tap/name" under its bare name.
+		printf '%s\n' "$installed" | grep -qx -- "${token##*/}" || MISSING_BREWS+=("$token")
 	done < <(_read_list "$cwd/swag/brews")
 }
 
@@ -303,7 +306,8 @@ detect_missing_casks() {
 		# Match the bare token OR a version-pinned variant like
 		# "claude-code@latest"/"claude-code@1.2.3" - brew lists those under
 		# an "@"-suffixed name, not the bare token.
-		printf '%s\n' "$installed" | grep -qE "^${token}(@|$)" || MISSING_CASKS+=("$token")
+		# A tapped "user/tap/name" is listed under its bare name too.
+		printf '%s\n' "$installed" | grep -qE "^${token##*/}(@|$)" || MISSING_CASKS+=("$token")
 	done < <(_read_list "$cwd/swag/casks")
 }
 

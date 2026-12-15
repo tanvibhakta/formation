@@ -52,13 +52,17 @@ setup() {
     provision_machine
 }
 
+# swag/<brews|casks> as `brew list` would print it once everything is
+# installed: a tapped "user/tap/name" entry appears under its bare name.
+swag_as_installed() { sed 's|.*/||' "$FORMATION/swag/$1"; }
+
 # Default state: a machine that has already been set up once by slay.
 provision_machine() {
     mkdir -p "$HOME/.ssh" "$HOME/.bash_it" "$HOME/.nvm" "$HOME/Library/pnpm"
     echo "ssh-rsa FAKE" > "$HOME/.ssh/id_rsa.pub"
     cp "$FIXTURES/nvm.sh" "$HOME/.nvm/nvm.sh"
-    cp "$FORMATION/swag/brews" "$FAKE/brew-formulae"
-    cp "$FORMATION/swag/casks" "$FAKE/brew-casks"
+    swag_as_installed brews > "$FAKE/brew-formulae"
+    swag_as_installed casks > "$FAKE/brew-casks"
     sed 's/::/ /' "$FORMATION/swag/apps" > "$FAKE/mas-installed"
     local pkg
     for pkg in $(cat "$FORMATION/swag/pnpm"); do

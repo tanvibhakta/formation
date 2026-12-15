@@ -573,12 +573,30 @@ gem_install_or_update() {
     fi
 }
 
+# A swag entry written "user/tap/name" comes from a third-party tap. Homebrew
+# lists it as installed under the bare name, and will not load it until the
+# tap is added and the package trusted (https://docs.brew.sh/Tap-Trust).
+# Listing it in swag/ is the statement of trust, so trust that one package,
+# not the whole tap. `brew trust` is missing on older Homebrew, which needs
+# no trust step: a failure there is ignored.
+# $1: "formula" or "cask"   $2: the swag entry
+_brew_prepare_tapped() {
+    case "$2" in
+        */*/*) ;;
+        *) return 0 ;;
+    esac
+    local tap="${2%/*}"
+    brew tap | grep -qix -- "$tap" || brew tap "$tap" >/dev/null 2>&1
+    brew trust "--$1" "$2" >/dev/null 2>&1 || true
+}
+
 install_brews() {
     local brew="$1"
-    if brew list | grep -qx -- "$brew"; then
+    if brew list --formula | grep -qx -- "${brew##*/}"; then
         print_success_muted "$brew already installed. Skipped."
     else
         echo_install "Installing $brew"
+        _brew_prepare_tapped formula "$brew"
         if brew install "$brew" >/dev/null; then
             print_in_green "${bold}✓ installed!${normal}\n"
         else
@@ -589,10 +607,11 @@ install_brews() {
 
 install_application_via_brew() {
     local cask="$1"
-    if brew list --cask | grep -qx -- "$cask"; then
+    if brew list --cask | grep -qx -- "${cask##*/}"; then
         print_success_muted "$cask already installed. Skipped."
     else
         echo_install "Installing $cask"
+        _brew_prepare_tapped cask "$cask"
         if brew install --cask "$cask" --appdir=/Applications >/dev/null; then
             print_in_green "${bold}✓ installed!${normal}\n"
         else

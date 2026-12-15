@@ -106,8 +106,8 @@ run_update() { cd "$FORMATION"; run_clean "${VARS[@]}" ./slay update "$@"; }
 
 @test "U2. --check lists outdated items by source, flags MAJOR, renames and missing items" {
     outdated_world
-    grep -vx wget "$FORMATION/swag/brews" > "$FAKE/brew-formulae"
-    grep -vx vlc "$FORMATION/swag/casks" > "$FAKE/brew-casks"
+    swag_as_installed brews | grep -vx wget > "$FAKE/brew-formulae"
+    swag_as_installed casks | grep -vx vlc > "$FAKE/brew-casks"
     grep -v '^302584613 ' "$FAKE/mas-installed" > "$FAKE/mas-tmp" && mv "$FAKE/mas-tmp" "$FAKE/mas-installed"
     json pnpm-ls.json <<< '[{"dependencies":{"netlify-cli":{"version":"17.0.0"}}}]'
     run_update --check
@@ -438,6 +438,22 @@ EOF
     [ "$status" -eq 0 ]
     called "brew upgrade tmux"
     not_called "brew upgrade gh"
+}
+
+@test "U20. tapped cask user/tap/name: matched as outdated, not reported as renamed or missing" {
+    json brew-outdated.json <<'EOF'
+{"formulae":[],"casks":[
+  {"name":"fuzzyideas/tap/barglider","installed_versions":["1.0.0"],"current_version":"1.0.1"}]}
+EOF
+    json brew-info-cask-fuzzyideas/tap/barglider.json <<'EOF'
+{"casks":[{"token":"barglider","full_token":"fuzzyideas/tap/barglider","homepage":"https://lowtechguys.com/barglider/","artifacts":[{"app":["Barglider.app"]}]}]}
+EOF
+    run_update --check
+    [ "$status" -eq 0 ]
+    no_var_leaks
+    output_has "fuzzyideas/tap/barglider: 1.0.0 -> 1.0.1"
+    output_lacks "renamed in Homebrew: fuzzyideas"
+    output_has "Everything listed in swag/ is installed."
 }
 
 @test "U14. ./slay update from a clone elsewhere: relocates, then still runs update mode" {

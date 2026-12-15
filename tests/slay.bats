@@ -64,7 +64,7 @@ setup_file() { formation_setup_file; }
 }
 
 @test "6. brews: installed skipped, missing installed, one failure doesn't stop the rest" {
-    grep -vx -e tmux -e wget "$FORMATION/swag/brews" > "$FAKE/brew-formulae"
+    swag_as_installed brews | grep -vx -e tmux -e wget > "$FAKE/brew-formulae"
     run_slay FAKE_BREW_FAIL=tmux
     [ "$status" -eq 0 ]
     output_has "git already installed. Skipped."
@@ -75,7 +75,7 @@ setup_file() { formation_setup_file; }
 }
 
 @test "7. casks: installed skipped, missing installed to /Applications, failure skipped" {
-    grep -vx -e vlc -e zoom "$FORMATION/swag/casks" > "$FAKE/brew-casks"
+    swag_as_installed casks | grep -vx -e vlc -e zoom > "$FAKE/brew-casks"
     run_slay FAKE_BREW_FAIL=vlc
     [ "$status" -eq 0 ]
     output_has "ghostty already installed. Skipped."
@@ -83,6 +83,22 @@ setup_file() { formation_setup_file; }
     called "brew install --cask vlc --appdir=/Applications"
     output_has "vlc failed to install. Skipping."
     called "brew install --cask zoom --appdir=/Applications"
+}
+
+@test "7b. tapped cask user/tap/name: tap added once, that cask trusted, skipped once installed" {
+    grep -vx barglider "$FAKE/brew-casks" > "$FAKE/casks-tmp" && mv "$FAKE/casks-tmp" "$FAKE/brew-casks"
+    run_slay
+    [ "$status" -eq 0 ]
+    called "brew tap fuzzyideas/tap"
+    called "brew trust --cask fuzzyideas/tap/barglider"
+    called "brew install --cask fuzzyideas/tap/barglider --appdir=/Applications"
+
+    reset_log
+    run_slay
+    output_has "fuzzyideas/tap/barglider already installed. Skipped."
+    none_called "brew tap fuzzyideas"
+    none_called "brew trust"
+    none_called "brew install --cask"
 }
 
 @test "8. App Store id::Name: missing installed by id, installed skipped by name, spaces kept" {
