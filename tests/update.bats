@@ -4,7 +4,7 @@
 #
 # In update mode slay skips every install chapter, so the only prompts are the
 # per-item "Update <name>?" questions (default yes), in record order: formulae,
-# casks, App Store, pnpm, nvm, node, Bash-it.
+# casks, App Store, pnpm, nvm, node.
 
 load test_helper
 
@@ -75,17 +75,13 @@ EOF
 EOF
 }
 
-# nvm 0.39.0 → 0.40.1; node 22.1.0 with a newer 22.x and a newer LTS major;
-# Bash-it behind its remote.
+# nvm 0.39.0 → 0.40.1; node 22.1.0 with a newer 22.x and a newer LTS major.
 toolchain_world() {
     echo "0.39.0" > "$FAKE/nvm-version"
     echo "v22.1.0" > "$FAKE/node-current"
     echo "v22.5.0" > "$FAKE/node-remote-22"
     echo "v24.1.0" > "$FAKE/node-remote-lts"
     json gh/repos_nvm-sh_nvm_releases_latest <<< '{"tag_name":"v0.40.1"}'
-    mkdir -p "$HOME/.bash_it/.git"
-    echo "aaaaaaa1111111" > "$FAKE/bashit-local-sha"
-    echo "bbbbbbb2222222" > "$FAKE/bashit-remote-sha"
 }
 
 run_update() { cd "$FORMATION"; run_clean "${VARS[@]}" ./slay update "$@"; }
@@ -130,16 +126,16 @@ run_update() { cd "$FORMATION"; run_clean "${VARS[@]}" ./slay update "$@"; }
     none_called "sudo"
 }
 
-@test "U3. --check covers nvm, both Node candidates and Bash-it (no MAJOR on commit SHAs)" {
+@test "U3. --check covers nvm and both Node candidates; Bash-it is not checked" {
     toolchain_world
+    mkdir -p "$HOME/.bash_it/.git"
     run_update --check
     [ "$status" -eq 0 ]
     no_var_leaks
     output_has "nvm: 0.39.0 -> 0.40.1"
     output_has "node (same major): 22.1.0 -> 22.5.0"
     output_has "node (new LTS): 22.1.0 -> 24.1.0 [MAJOR]"
-    output_has "bash-it: aaaaaaa -> bbbbbbb"
-    output_lacks "bbbbbbb [MAJOR]"
+    output_lacks "bash-it"
 }
 
 @test "U4. --check --fresh runs brew update exactly once" {
@@ -274,10 +270,10 @@ run_update() { cd "$FORMATION"; run_clean "${VARS[@]}" ./slay update "$@"; }
     output_has "Congrats! You're in formation!"
 }
 
-@test "U12. toolchain upgrades: nvm checks out the latest tag, node reinstalls, bash-it pulls" {
+@test "U12. toolchain upgrades: nvm checks out the latest tag, node reinstalls" {
     toolchain_world
-    # nvm y, node same-major y, node new LTS y, bash-it y
-    ANSWERS=$'y\ny\ny\ny'
+    # nvm y, node same-major y, node new LTS y
+    ANSWERS=$'y\ny\ny'
     run_update
     [ "$status" -eq 0 ]
     no_var_leaks
@@ -285,7 +281,7 @@ run_update() { cd "$FORMATION"; run_clean "${VARS[@]}" ./slay update "$@"; }
     called "nvm install v24.1.0 --reinstall-packages-from=current"
     called "nvm alias default v24.1.0"
     called "git fetch --tags origin"
-    called "git -C $HOME/.bash_it pull --ff-only"
+    none_called "git -C $HOME/.bash_it"
 }
 
 @test "U13. release-note sources: Sparkle appcast, App Store notes, Node security badge" {

@@ -126,7 +126,7 @@ printf "
 if [ "$PLAIN_STDOUT" = "1" ]; then exec 1>&3 3>&-; fi
 
 # `./slay update` / `./slay update <name>` / `./slay update --check` skip
-# straight past every install-only step (sudo caching, SSH, Xcode/Bash-it/
+# straight past every install-only step (sudo caching, SSH, Xcode/
 # NVM/Homebrew/brews/casks/apps/pnpm installs, hot sauce) to steps/update.
 if [ "$MODE" = "install" ]; then
 	for step in \
