@@ -49,6 +49,12 @@ It is highly recommended to run the script regularly to keep your computer up to
 
 Every run (including `./slay update`) is also saved to `~/Library/Logs/formation/slay-<date>-<time>.log`; the newest 20 are kept. The first line of each run says which file. To review the latest: `less -R "$(ls -t ~/Library/Logs/formation/*.log | head -1)"`.
 
+### A new Mac's first run
+
+When that log folder holds no earlier run, slay treats the run as the Mac's first. At the end it opens every app in `swag/first-launch` (one per line, `App Name::what it needs`) all at once, so every sign-in and permission prompt can be done in one sitting. Then it prints a checklist: what each app needs, which listed apps didn't install, and what's left in the terminal (`gh auth login`, then `./slay` again). This happens once per machine.
+
+The App Store step can't check whether you're signed in, because `mas` 7 removed `mas account`. It tries each install and names the ones that fail. Sign in and run `./slay` again.
+
 That's it! :sparkles:
 
 ## Commands

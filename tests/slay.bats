@@ -113,11 +113,19 @@ setup_file() { formation_setup_file; }
     not_called "mas install 409183694"
 }
 
-@test "9. App Store signed out: warns, installs nothing" {
+@test "9. App Store signed out: each failed install named, one sign-in hint, never 'installed!'" {
+    # mas 7 has no `mas account`, so there is no sign-in check up front:
+    # installs are tried, and a failure is reported as one.
+    grep -v -e '^803453959 ' -e '^775737590 ' "$FAKE/mas-installed" > "$FAKE/mas-tmp" && mv "$FAKE/mas-tmp" "$FAKE/mas-installed"
     run_slay FAKE_MAS_SIGNED_OUT=1
     [ "$status" -eq 0 ]
-    output_has "Please signin to App Store first. Skipping."
-    none_called "mas install"
+    not_called "mas account"
+    called "mas install 803453959"
+    output_has "Slack failed to install"
+    output_has "iA Writer failed to install"
+    [ "$(grep -c 'signed in to the App Store' <<< "$output")" -eq 1 ]
+    output_lacks "Please signin"
+    output_has "Keynote already installed. Skipped."
 }
 
 @test "10. mas missing from PATH: asks to install mas-cli; a file named mas in the repo doesn't matter" {
@@ -125,7 +133,7 @@ setup_file() { formation_setup_file; }
     run_slay
     [ "$status" -eq 0 ]
     output_has "Please install mas-cli first: brew install mas. Skipping."
-    output_lacks "Please signin to App Store first"
+    output_lacks "signed in to the App Store"
 
     STUBS="$BATS_TEST_DIRNAME/stubs"
     printf '#!/bin/sh\n' > "$FORMATION/mas" && chmod +x "$FORMATION/mas"
@@ -133,7 +141,7 @@ setup_file() { formation_setup_file; }
     run_slay
     [ "$status" -eq 0 ]
     output_lacks "Please install mas-cli first"
-    called "mas account"
+    called "mas list"
 }
 
 @test "11. pnpm pkg::binary: binary on PATH skipped, missing added; setup only without PNPM_HOME in ~/.zshrc" {
