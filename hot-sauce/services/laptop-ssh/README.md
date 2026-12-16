@@ -1,8 +1,15 @@
 # Laptop SSH (from the always-on Mac)
 
 Lets the Hermes gateway on the always-on Mac (`192.168.0.107`, see
-`services/hermes-gateway`) run commands on this laptop over SSH:
-`ssh big-macbook` from there.
+`services/hermes-gateway`) run commands on this laptop over SSH. Each laptop
+gets its own alias and key, named from its `LocalHostName`:
+
+| Laptop | `LocalHostName` | From the always-on Mac | Key |
+| --- | --- | --- | --- |
+| Big MacBook Pro | `Tanvis-Big-MacBook-Pro-2` | `ssh big-macbook` | `id_ed25519_big_macbook` |
+| MacBook Air | `Tanvis-MacBook-Air` | `ssh macbook-air` | `id_ed25519_macbook_air` |
+
+Any other laptop gets its hostname, minus `Tanvis-`, in lower case.
 
 Run on the laptop:
 
@@ -16,9 +23,9 @@ and it finishes by SSHing in from the always-on Mac to prove the setup works.
 
 ## What it sets up
 
-- **A dedicated key**, `~/.ssh/id_ed25519_big_macbook`, generated on the
-  always-on Mac with no passphrase so Hermes can use it unattended. Its existing
-  `id_rsa` is left alone.
+- **A dedicated key per laptop** (see the table), generated on the always-on Mac
+  with no passphrase so Hermes can use it unattended. Its existing `id_rsa` is
+  left alone, and revoking one laptop's key leaves the others working.
 - **`authorized_keys` entry pinned with `from="192.168.0.107"`**, with agent,
   port and X11 forwarding off. A copied key won't work from anywhere else.
 - **sshd hardening** in `/etc/ssh/sshd_config.d/050-hot-sauce.conf`: no
@@ -28,9 +35,9 @@ and it finishes by SSHing in from the always-on Mac to prove the setup works.
 - **Remote Login on**, via `launchctl` rather than
   `systemsetup -setremotelogin on`. On recent macOS, `systemsetup` fails unless
   the terminal has Full Disk Access.
-- **`Host big-macbook`** in the always-on Mac's `~/.ssh/config`, pointing at
-  `Tanvis-Big-MacBook-Pro-2.local`. The `.local` name means the laptop's own
-  DHCP address can change without breaking this.
+- **`Host <alias>`** in the always-on Mac's `~/.ssh/config`, pointing at the
+  laptop's `.local` name. The `.local` name means the laptop's own DHCP address
+  can change without breaking this.
 
 ## Traps
 
@@ -55,7 +62,7 @@ and it finishes by SSHing in from the always-on Mac to prove the setup works.
 sudo rm /etc/ssh/sshd_config.d/050-hot-sauce.conf
 sudo launchctl disable system/com.openssh.sshd
 sudo launchctl bootout system/com.openssh.sshd
-# then delete the "hermes@always-on -> big-macbook" line from ~/.ssh/authorized_keys
+# then delete the "hermes@always-on -> <alias>" line from ~/.ssh/authorized_keys
 ```
 
 ## Claude Code over SSH

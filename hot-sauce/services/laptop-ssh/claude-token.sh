@@ -10,6 +10,8 @@
 set -euo pipefail
 
 token_file="$HOME/.config/claude-ssh/oauth-token"
+. "${0:A:h}/host-alias.sh"
+host_alias="$(laptop_host_alias)"
 
 if [[ ! -t 0 ]]; then
   print -u2 "Run this in a terminal tab: it reads the token without echoing it."
@@ -36,4 +38,4 @@ print "Saved to $token_file (mode 600)."
 # `claude auth status` only proves a token is present, not that it is valid: make a real request.
 print "Checking from the always-on Mac with a real request (expect: ok)..."
 ssh -o ConnectTimeout=10 Tanvis-MacBook-Pro.local \
-  'ssh -o BatchMode=yes -o ConnectTimeout=10 big-macbook "cd /tmp && /opt/homebrew/bin/claude -p \"Reply with just: ok\" --max-turns 1"'
+  "ssh -o BatchMode=yes -o ConnectTimeout=10 $host_alias 'cd /tmp && /opt/homebrew/bin/claude -p \"Reply with just: ok\" --max-turns 1'"

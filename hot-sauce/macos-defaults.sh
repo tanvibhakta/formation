@@ -95,8 +95,13 @@ defaults -currentHost write com.apple.screensaver idleTime -int 0
 # with password as fallback. With idleTime=0 above, this never fires from idle.
 defaults -currentHost write com.apple.screensaver askForPassword -int 1
 defaults -currentHost write com.apple.screensaver askForPasswordDelay -int 0
-# Display never sleeps from idle. -a applies to all power sources (battery + AC + UPS).
-sudo pmset -a displaysleep 0
+# Display never sleeps from idle on the charger (-c), but sleeps after 10 minutes
+# on battery (-b): a laptop that never dims its screen drains in a few hours.
+# Desktops (the Mac mini) have no battery profile, so -b is only set where one exists.
+sudo pmset -c displaysleep 0
+if pmset -g batt | grep -q InternalBattery; then
+    sudo pmset -b displaysleep 10
+fi
 print_success "Screen saver, lock screen, and display sleep configured"
 
 echo ""
