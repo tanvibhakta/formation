@@ -547,62 +547,90 @@ _upgrade_cmd_display() {
 	esac
 }
 
+# The upgrade command itself, output not redirected: _run_upgrade captures it.
+# Its exit status is the upgrade's.
+_upgrade_exec() {
+	local kind="$1" name="$2" extra="$3" rc=0
+	case "$kind" in
+		formula) brew upgrade "$name" ;;
+		cask) brew upgrade --cask "$name" ;;
+		mas) sudo mas update "$extra" ;;
+		pnpm) pnpm add -g "${name}@latest" --silent ;;
+		nvm)
+			export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+			(
+				cd "$NVM_DIR" || exit 1
+				git fetch --tags origin || exit 1
+				tag=$(git describe --abbrev=0 --tags --match "v[0-9]*" "$(git rev-list --tags --max-count=1)")
+				[ -n "$tag" ] || { echo "No release tag found in $NVM_DIR."; exit 1; }
+				git checkout "$tag"
+			)
+			;;
+		node)
+			export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+			# shellcheck disable=SC1091
+			. "$NVM_DIR/nvm.sh" >/dev/null 2>&1
+			nvm install "$extra" --reinstall-packages-from=current
+			rc=$?
+			if [ "$rc" -eq 0 ] && [ "$name" = "node (new LTS)" ]; then
+				nvm alias default "$extra"
+			fi
+			return "$rc"
+			;;
+		bashit) git -C "$HOME/.bash_it" pull --ff-only ;;
+	esac
+}
+
 # Runs the real upgrade (or prints the dry-run line under SLAY_DRY_RUN=1).
-# Returns the real command's exit status (0 under dry-run).
+# Returns the real command's exit status (0 under dry-run), with everything
+# it printed (stdout and stderr) in UPGRADE_OUTPUT for the failure report.
 _run_upgrade() {
 	local kind="$1" name="$2" extra="$3" rc=0
+	UPGRADE_OUTPUT=""
 
 	if [ "${SLAY_DRY_RUN:-0}" = "1" ]; then
 		printf "     ${yellow}[DRY RUN] would run:${reset} %s\n" "$(_upgrade_cmd_display "$kind" "$name" "$extra")"
 		return 0
 	fi
 
-	case "$kind" in
-		formula)
-			brew upgrade "$name" >/dev/null 2>&1
-			rc=$?
+	# Ask for the password up front, on the terminal: sudo prompts on
+	# /dev/tty, never on the captured output. Without a terminal this fails
+	# and `sudo mas update` says why, which _report_upgrade_failure reads.
+	[ "$kind" = "mas" ] && sudo -v 2>/dev/null
+
+	UPGRADE_OUTPUT=$(_upgrade_exec "$kind" "$name" "$extra" 2>&1)
+	rc=$?
+	return "$rc"
+}
+
+# Why an upgrade failed, from what it printed: needs-sudo, brew-locked or
+# other. sudo prints "a terminal is required" when it has nowhere to ask for
+# the password (an agent, cron, stdin from /dev/null); Homebrew says "has
+# already locked" when another brew process is working on the same package.
+_upgrade_failure_kind() {
+	case "$1" in
+		*"a terminal is required to read the password"* | *"sudo: a password is required"*) printf 'needs-sudo' ;;
+		*"process has already locked"*) printf 'brew-locked' ;;
+		*) printf 'other' ;;
+	esac
+}
+
+_report_upgrade_failure() {
+	local kind="$1" name="$2" extra="$3" output="$4" cmd
+	cmd=$(_upgrade_cmd_display "$kind" "$name" "$extra")
+	case "$(_upgrade_failure_kind "$output")" in
+		needs-sudo)
+			print_error "${name} needs your admin password to update, and there was no terminal to ask on." "- run \`${cmd}\` in a terminal."
 			;;
-		cask)
-			brew upgrade --cask "$name" >/dev/null 2>&1
-			rc=$?
+		brew-locked)
+			print_error "${name}: another Homebrew process is already upgrading ${name}." "- left alone; re-run once it finishes."
 			;;
-		mas)
-			sudo -v 2>/dev/null
-			sudo mas update "$extra" >/dev/null 2>&1
-			rc=$?
-			;;
-		pnpm)
-			pnpm add -g "${name}@latest" --silent >/dev/null 2>&1
-			rc=$?
-			;;
-		nvm)
-			export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
-			(
-				cd "$NVM_DIR" || exit 1
-				git fetch --tags origin >/dev/null 2>&1 || exit 1
-				tag=$(git describe --abbrev=0 --tags --match "v[0-9]*" "$(git rev-list --tags --max-count=1)" 2>/dev/null)
-				[ -n "$tag" ] || exit 1
-				git checkout "$tag" >/dev/null 2>&1
-			)
-			rc=$?
-			;;
-		node)
-			export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
-			# shellcheck disable=SC1091
-			. "$NVM_DIR/nvm.sh" >/dev/null 2>&1
-			nvm install "$extra" --reinstall-packages-from=current >/dev/null 2>&1
-			rc=$?
-			if [ "$rc" -eq 0 ] && [ "$name" = "node (new LTS)" ]; then
-				nvm alias default "$extra" >/dev/null 2>&1
-			fi
-			;;
-		bashit)
-			git -C "$HOME/.bash_it" pull --ff-only >/dev/null 2>&1
-			rc=$?
+		*)
+			# The last lines carry the error; the full output is in this run's log.
+			[ -n "$output" ] && printf '%s\n' "$output" | tail -n 15 | sed 's/^/       /'
+			print_error "${name} failed to update." "- output above; re-run \`${cmd}\` to debug."
 			;;
 	esac
-
-	return "$rc"
 }
 
 ###############################################################################
@@ -703,7 +731,7 @@ _upgrade_and_report() {
 	elif _run_upgrade "$kind" "$name" "$extra"; then
 		print_success "${name} updated."
 	else
-		print_error "${name} failed to update." "- see above, or re-run with the underlying tool directly to debug."
+		_report_upgrade_failure "$kind" "$name" "$extra" "$UPGRADE_OUTPUT"
 	fi
 }
 
@@ -711,7 +739,51 @@ _upgrade_and_report() {
 # Mode: full/scoped interactive loop
 ###############################################################################
 
+# One upgrading loop at a time. Two loops walk the same list in the same
+# order, so their `brew upgrade --cask` calls land on the same cask at
+# once: the loser fails on Homebrew's per-cask lock and is reported failed
+# even when the other run upgrades it, and a failure's rollback can remove
+# files the other brew is installing. On 2026-12-15 a run stuck at WhatsApp's
+# sudo prompt overlapped a second `--yes` run this way. The lock is a
+# directory (mkdir is atomic) holding the owner's pid; a lock whose pid is
+# gone is from a run that died, and is taken over. `--check` and
+# `--changelogs` change nothing and don't take it.
+_update_lock_dir() { printf '%s' "$HOME/Library/Caches/formation/update.lock"; }
+
+_acquire_update_lock() {
+	local lock owner
+	lock=$(_update_lock_dir)
+	mkdir -p "${lock:h}"
+	if ! mkdir "$lock" 2>/dev/null; then
+		owner=$(cat "$lock/pid" 2>/dev/null)
+		if [ -n "$owner" ] && [ "$owner" != "$$" ] && kill -0 "$owner" 2>/dev/null; then
+			print_error "Another ./slay update is already running (pid ${owner})." "- two runs upgrade the same casks at once and break each other's upgrades. Let it finish or stop it, then re-run."
+			return 1
+		fi
+		rm -rf "$lock"
+		mkdir "$lock" 2>/dev/null || return 1
+	fi
+	# $$ in a zsh subshell is still slay's own pid, which outlives the loop.
+	printf '%s\n' "$$" > "$lock/pid"
+}
+
+_release_update_lock() {
+	local lock
+	lock=$(_update_lock_dir)
+	[ "$(cat "$lock/pid" 2>/dev/null)" = "$$" ] && rm -rf "$lock"
+	return 0
+}
+
 run_update_loop() {
+	local target="${1:-}"
+	_acquire_update_lock || return 1
+	_run_update_loop_locked "$target"
+	local rc=$?
+	_release_update_lock
+	return "$rc"
+}
+
+_run_update_loop_locked() {
 	local target="${1:-}"
 	chapter "Checking for updates…"
 	_ensure_brew_update_once

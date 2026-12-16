@@ -6,6 +6,8 @@
 # Update mode: $FAKE/brew-outdated.json (default: nothing outdated) and
 # $FAKE/brew-info[-cask]-<token>.json (default: no info, exit 1).
 # FAKE_BREW_FAIL: space-separated names whose install/upgrade fails.
+# $FAKE/brew-upgrade-<name>.err: printed to stderr by `brew upgrade`, which
+# then fails (a real brew error message, e.g. a sudo or lock failure).
 fails() { case " $FAKE_BREW_FAIL " in *" $1 "*) echo "Error: $1 failed" >&2; return 0 ;; esac; return 1; }
 case "$1" in
   list)
@@ -20,6 +22,8 @@ case "$1" in
     if [ -n "$2" ]; then echo "$2" >> "$FAKE/brew-taps"; else cat "$FAKE/brew-taps" 2>/dev/null; fi ;;
   upgrade)
     name="${@: -1}"
+    echo "==> Upgrading $name"
+    [ -f "$FAKE/brew-upgrade-$name.err" ] && { cat "$FAKE/brew-upgrade-$name.err" >&2; exit 1; }
     fails "$name" && exit 1 ;;
   outdated)
     if [ -f "$FAKE/brew-outdated.json" ]; then cat "$FAKE/brew-outdated.json"

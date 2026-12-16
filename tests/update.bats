@@ -456,6 +456,79 @@ EOF
     output_has "Everything listed in swag/ is installed."
 }
 
+@test "U21. a failed upgrade shows the tool's own error output under the failure line" {
+    outdated_world
+    VARS=(FAKE_BREW_FAIL=gh)
+    run_update --yes
+    [ "$status" -eq 0 ]
+    output_has "gh failed to update."
+    output_has "Error: gh failed"
+    # A successful upgrade's chatter stays hidden.
+    output_lacks "==> Upgrading tmux"
+}
+
+@test "U22. a cask that needs sudo, with no terminal to ask on, says so and how to run it" {
+    outdated_world
+    cat > "$FAKE/brew-upgrade-zed.err" <<'EOF'
+Error: zed: Failure while executing; `/usr/bin/sudo -E -- touch /Applications/Zed.app/.homebrew-write-test` exited with 1. Here's the output:
+sudo: a terminal is required to read the password; either use the -S option to read from standard input or configure an askpass helper
+sudo: a password is required
+EOF
+    run_update --yes
+    [ "$status" -eq 0 ]
+    output_has "zed needs your admin password to update"
+    output_has "brew upgrade --cask zed"
+    output_lacks "zed failed to update."
+    output_has "tmux updated."
+}
+
+@test "U23. an App Store upgrade that needs sudo, with no terminal, says so and how to run it" {
+    outdated_world
+    VARS=(FAKE_SUDO_NO_TTY=1)
+    run_update --yes
+    [ "$status" -eq 0 ]
+    output_has "Slack needs your admin password to update"
+    output_has "sudo mas update 803453959"
+    output_lacks "Slack failed to update."
+}
+
+@test "U24. a cask another brew process holds is reported as such, not as a plain failure" {
+    outdated_world
+    cat > "$FAKE/brew-upgrade-zed.err" <<'EOF'
+Error: A `brew upgrade --cask zed` process has already locked /opt/homebrew/var/homebrew/locks/zed.cask.lock.
+Please wait for it to finish or terminate it to continue.
+EOF
+    run_update --yes
+    [ "$status" -eq 0 ]
+    output_has "another Homebrew process is already upgrading zed"
+    output_lacks "zed failed to update."
+}
+
+@test "U25. a second ./slay update refuses to run while one is live; a stale lock is cleared" {
+    outdated_world
+    local lock="$HOME/Library/Caches/formation/update.lock"
+    mkdir -p "$lock"
+    echo "$$" > "$lock/pid"  # this bats process: alive for the whole test
+    run_update --yes
+    [ "$status" -eq 1 ]
+    output_has "Another ./slay update is already running (pid $$)"
+    none_called "brew upgrade"
+    none_called "sudo"
+
+    # --check changes nothing, so it still runs alongside.
+    run_update --check
+    [ "$status" -eq 0 ]
+    output_has "gh: 2.1.0 -> 2.2.0"
+
+    # A lock left by a run that died is taken over.
+    sleep 0 & local dead=$!; wait "$dead"
+    echo "$dead" > "$lock/pid"
+    run_update --yes
+    [ "$status" -eq 0 ]
+    called "brew upgrade gh"
+    [ ! -e "$lock" ]  # released at the end of the run
+}
+
 @test "U14. ./slay update from a clone elsewhere: relocates, then still runs update mode" {
     mkdir -p "$HOME/elsewhere"
     mv "$FORMATION" "$HOME/elsewhere/formation"

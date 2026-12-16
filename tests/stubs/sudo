@@ -1,3 +1,10 @@
 #!/bin/bash
 [ "$*" = "-n true" ] && exit 0  # keep-alive loop; not logged
 . "${0%/*}/_log"
+# FAKE_SUDO_NO_TTY=1: no cached credentials and no terminal to ask on, as
+# when slay runs from an agent or with stdin from /dev/null.
+if [ -n "$FAKE_SUDO_NO_TTY" ]; then
+  echo "sudo: a terminal is required to read the password; either use the -S option to read from standard input or configure an askpass helper" >&2
+  echo "sudo: a password is required" >&2
+  exit 1
+fi
