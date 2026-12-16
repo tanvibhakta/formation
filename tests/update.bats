@@ -56,6 +56,9 @@ EOF
     json brew-info-cask-ghostty.json <<'EOF'
 {"casks":[{"token":"ghostty","url":"https://ghostty.org/Ghostty.dmg","homepage":"https://ghostty.org","artifacts":[{"app":["Ghostty.app"]}]}]}
 EOF
+    # The rename case needs a swag entry under its old name; the real list
+    # already says alfred@5, so put the old token back for this world.
+    sed -i '' 's/^alfred@5$/alfred/' "$FORMATION/swag/casks"
     json brew-info-cask-alfred.json <<'EOF'
 {"casks":[{"token":"alfred@5","artifacts":[]}]}
 EOF
