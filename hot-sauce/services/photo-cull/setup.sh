@@ -43,6 +43,14 @@ for formula in exiftool ffmpeg uv; do
     fi
 done
 
+# Homebrew can upgrade a library ffmpeg links (x265) without rebuilding ffmpeg,
+# leaving a binary that is installed but will not start.
+if ! ffmpeg -version &>/dev/null; then
+    brew upgrade ffmpeg || brew reinstall ffmpeg
+    ffmpeg -version &>/dev/null || { print_error "ffmpeg is installed but does not run"; exit 1; }
+    print_success "ffmpeg repaired"
+fi
+
 ###############################################################################
 # PYTHON ENV + MODELS
 ###############################################################################
