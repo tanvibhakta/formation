@@ -110,7 +110,7 @@ setup_file() { formation_setup_file; }
     output_has "Installing iA Writer"
     not_called "mas install Writer"
     output_has "Keynote already installed. Skipped."
-    not_called "mas install 409183694"
+    not_called "mas install 361285480"
 }
 
 @test "9. App Store signed out: each failed install named, one sign-in hint, never 'installed!'" {
