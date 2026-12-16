@@ -58,7 +58,7 @@ swag_as_installed() { sed 's|.*/||' "$FORMATION/swag/$1"; }
 
 # Default state: a machine that has already been set up once by slay.
 provision_machine() {
-    mkdir -p "$HOME/.ssh" "$HOME/.bash_it" "$HOME/.nvm" "$HOME/Library/pnpm"
+    mkdir -p "$HOME/.ssh" "$HOME/.nvm" "$HOME/Library/pnpm"
     echo "ssh-rsa FAKE" > "$HOME/.ssh/id_rsa.pub"
     cp "$FIXTURES/nvm.sh" "$HOME/.nvm/nvm.sh"
     swag_as_installed brews > "$FAKE/brew-formulae"

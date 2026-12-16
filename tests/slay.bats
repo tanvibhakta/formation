@@ -40,24 +40,24 @@ setup_file() { formation_setup_file; }
     output_has "[✓] Internet connection"
 }
 
-@test "4. provisioned machine: Xcode, Bash-it, nvm, Homebrew skipped" {
+@test "4. provisioned machine: Xcode, nvm, Homebrew skipped; Bash-it never installed" {
     run_slay
     [ "$status" -eq 0 ]
     output_has "Xcode already installed. Skipping."
-    output_has "Bash-it already installed. Skipping."
     output_has "NVM already installed. Skipping."
     output_has "Homebrew already installed. Skipping."
+    output_lacks "Bash-it"
     not_called "xcode-select --install"
     none_called "git clone --depth=1 https://github.com/Bash-it/bash-it.git"
     none_called "curl -o- https://raw.githubusercontent.com/nvm-sh/nvm"
 }
 
-@test "5. fresh machine: Xcode, Bash-it and nvm installers run" {
-    rm -rf "$HOME/.bash_it" "$HOME/.nvm"
+@test "5. fresh machine: Xcode and nvm installers run" {
+    rm -rf "$HOME/.nvm"
     run_slay FAKE_XCODE_MISSING=1
     [ "$status" -eq 0 ]
     called "xcode-select --install"
-    called "git clone --depth=1 https://github.com/Bash-it/bash-it.git $HOME/.bash_it"
+    none_called "git clone --depth=1 https://github.com/Bash-it/bash-it.git"
     called "curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/master/install.sh"
     called "nvm install --lts"
     output_has "Using Node v22.0.0"

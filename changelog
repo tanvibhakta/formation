@@ -312,7 +312,7 @@ PYEOF
 
 ###############################################################################
 # GitHub releases (generic fallback, and the inline-excerpt source for
-# formulae/casks/pnpm packages whose repo we could derive, plus nvm/bash-it).
+# formulae/casks/pnpm packages whose repo we could derive, plus nvm).
 ###############################################################################
 
 # changelog_github_fetch owner/repo installed latest mode(excerpt|full)
@@ -415,7 +415,7 @@ changelog_node_is_security() {
 ###############################################################################
 
 # changelog_link kind name installed latest [extra]
-# kind: formula | cask | pnpm | mas | node | nvm | bashit
+# kind: formula | cask | pnpm | mas | node | nvm
 # extra: adamID for mas, the exact node version (e.g. v22.23.4) for node
 changelog_link() {
 	local kind="$1" name="$2" installed="$3" latest="$4" extra="${5:-}"
@@ -434,7 +434,6 @@ changelog_link() {
 		cask) repo=$(changelog_github_repo_for_cask "$name" 2>/dev/null) ;;
 		pnpm) repo=$(changelog_github_repo_for_pnpm "$name" 2>/dev/null) ;;
 		node | nvm) repo="nodejs/node" ;;
-		bashit) repo="Bash-it/bash-it" ;;
 	esac
 	if [ -n "$repo" ]; then
 		printf 'https://github.com/%s/releases' "$repo"
@@ -516,9 +515,6 @@ changelog_render() {
 			;;
 		nvm)
 			changelog_github_fetch "nvm-sh/nvm" "$installed" "$latest" "$mode" 2>/dev/null
-			;;
-		bashit)
-			: # update() fills this one in itself (release list or commit count)
 			;;
 	esac
 
