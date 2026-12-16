@@ -28,3 +28,7 @@ overridden: `setup.sh MINI AIR`.
   address on `bridge0` (`ifconfig bridge0`). Then `rsync` to that address.
   macOS's built-in `openrsync` managed about 300 MB/s for 52 GB of photos,
   roughly 5× Wi-Fi.
+- **Copying Hugging Face models: take the whole `~/.cache/huggingface/hub`.**
+  A `models--org--name/` folder holds only symlinks. The weights live in the
+  shared `hub/blobs/xx/<hash>` store one level up, so copying just the model
+  folders leaves `model.safetensors` dangling (it "copies" 1 GB in 0 s).
