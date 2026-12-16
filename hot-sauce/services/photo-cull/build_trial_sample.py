@@ -117,8 +117,10 @@ def pick(rows: list[dict], rng: random.Random) -> list[dict]:
     per_day = defaultdict(int)
     for g in groups:
         per_day[g[0]["ts"].date()] += len(g)
-    # Most burst-heavy days first; within a day, keep the groups in time order.
-    groups.sort(key=lambda g: (-per_day[g[0]["ts"].date()], g[0]["ts"]))
+    # Long series (6+ frames) first: they test a culler hardest and are rare
+    # (chunk 1 had 8, all removed by the NSFW pass, leaving 3-5 frame series).
+    # Then the most burst-heavy days, groups in time order.
+    groups.sort(key=lambda g: (len(g) < 6, -per_day[g[0]["ts"].date()], g[0]["ts"]))
 
     chosen, n = [], 0
     for gid, g in enumerate(groups):
