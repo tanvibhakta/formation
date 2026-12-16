@@ -58,7 +58,9 @@ swag_as_installed() { sed 's|.*/||' "$FORMATION/swag/$1"; }
 
 # Default state: a machine that has already been set up once by slay.
 provision_machine() {
-    mkdir -p "$HOME/.ssh" "$HOME/.nvm" "$HOME/Library/pnpm"
+    mkdir -p "$HOME/.ssh" "$HOME/.nvm" "$HOME/Library/pnpm" "$HOME/Library/Logs/formation"
+    # An earlier slay run's log: this is not the machine's first run.
+    touch "$HOME/Library/Logs/formation/slay-20260101-000000.log"
     echo "ssh-rsa FAKE" > "$HOME/.ssh/id_rsa.pub"
     cp "$FIXTURES/nvm.sh" "$HOME/.nvm/nvm.sh"
     swag_as_installed brews > "$FAKE/brew-formulae"

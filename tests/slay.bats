@@ -174,3 +174,48 @@ setup_file() { formation_setup_file; }
     [ ! -e "$HOME/Library/LaunchAgents" ]
     output_has "Congrats! You're in formation!"
 }
+
+# A first run: no earlier slay log. The first-launch list is pinned here so
+# editing the real swag/first-launch can't break these tests.
+first_launch_machine() {
+    rm -rf "$HOME/Library/Logs/formation"
+    printf '1Password::sign in\nGoogle Chrome::sign in to both profiles\n\nNotInstalled::sign in\n' \
+        > "$FORMATION/swag/first-launch"
+    mkdir -p "$HOME/Applications/1Password.app" "$HOME/Applications/Google Chrome.app"
+}
+
+@test "14. first run: opens every installed first-launch app at once, names the missing ones" {
+    first_launch_machine
+    run_slay
+    [ "$status" -eq 0 ]
+    called "open -a 1Password"
+    called "open -a Google Chrome"
+    not_called "open -a NotInstalled"
+    output_has "1Password: sign in"
+    output_has "Google Chrome: sign in to both profiles"
+    output_has "Not installed: NotInstalled"
+    output_has "gh auth login"
+    output_has "./slay"
+    # This run's log now exists, so the next run is not a first run.
+    reset_log
+    run_slay
+    none_called "open -a"
+}
+
+@test "15. not a first run: an earlier slay log means nothing is opened" {
+    first_launch_machine
+    mkdir -p "$HOME/Library/Logs/formation"
+    touch "$HOME/Library/Logs/formation/slay-20260101-000000.log"
+    run_slay
+    [ "$status" -eq 0 ]
+    none_called "open -a"
+    output_lacks "gh auth login"
+}
+
+@test "16. update mode never runs first-launch, even on a first run" {
+    first_launch_machine
+    cd "$FORMATION"
+    run_clean ./slay update --check
+    none_called "open -a"
+    output_lacks "gh auth login"
+}

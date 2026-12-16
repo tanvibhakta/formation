@@ -36,6 +36,10 @@ log_dir="$HOME/Library/Logs/formation"
 mkdir -p "$log_dir"
 log_file="$log_dir/slay-$(date +%Y%m%d-%H%M%S).log"
 old_logs=( "$log_dir"/slay-*.log(Nom) )  # (om): newest first
+# No earlier log: this is the machine's first run, so steps/first-launch opens
+# the apps that need a sign-in or permission. Counted before this run's log exists.
+FIRST_RUN=0
+(( ${#old_logs} )) || FIRST_RUN=1
 (( ${#old_logs} >= 20 )) && rm -f "${old_logs[@]:19}"  # keep 19, plus this run's
 exec > >(tee -a "$log_file") 2> >(tee -a "$log_file" >&2)
 printf "  Saving this run to %s\n" "~${log_file#"$HOME"}" >&2
@@ -146,6 +150,11 @@ if [ "$MODE" = "install" ]; then
 fi
 
 . "$cwd/steps/update"
+
+# Last, so the update loop's prompts are done before apps take the screen.
+if [ "$MODE" = "install" ]; then
+	. "$cwd/steps/first-launch"
+fi
 
 ###############################################################################
 # 🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋🍋
