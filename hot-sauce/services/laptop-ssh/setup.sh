@@ -9,7 +9,7 @@
 #     Hermes can use it non-interactively without touching its other keys
 #   - authorized only from the always-on Mac's fixed IP, with forwarding off
 #   - sshd: keys only (no passwords), only this user
-#   - `ssh big-macbook` set up on the always-on Mac
+#   - `ssh <alias>` set up on the always-on Mac: big-macbook, macbook-air
 #
 # Safe to run repeatedly. Every step checks before it acts.
 ###############################################################################
@@ -18,8 +18,9 @@ set -e
 
 REMOTE="${1:-Tanvis-MacBook-Pro.local}"   # the always-on Mac
 REMOTE_IP="192.168.0.107"                 # its static IP; see services/pihole
-KEY_NAME="id_ed25519_big_macbook"
-HOST_ALIAS="big-macbook"
+. "$(cd "$(dirname "$0")" && pwd)/host-alias.sh"
+HOST_ALIAS="$(laptop_host_alias)"
+KEY_NAME="id_ed25519_${HOST_ALIAS//-/_}"
 LAPTOP_HOST="$(scutil --get LocalHostName).local"
 SSHD_DROPIN="/etc/ssh/sshd_config.d/050-hot-sauce.conf"
 
@@ -105,7 +106,7 @@ else
 fi
 
 ###############################################################################
-# `ssh big-macbook` ON THE ALWAYS-ON MAC
+# `ssh <alias>` ON THE ALWAYS-ON MAC
 ###############################################################################
 ssh "$REMOTE" "grep -q '^Host $HOST_ALIAS\$' ~/.ssh/config 2>/dev/null || cat >> ~/.ssh/config <<EOF
 

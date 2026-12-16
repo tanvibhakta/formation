@@ -1,0 +1,9 @@
+#!/bin/bash
+. "${0%/*}/_log"
+# FAKE_BATTERY=1: `pmset -g batt` reports an internal battery (a laptop).
+# Unset, it reports AC power only (the Mac mini).
+if [ "$1" = "-g" ] && [ "$2" = "batt" ]; then
+  echo "Now drawing from 'AC Power'"
+  [ -n "$FAKE_BATTERY" ] && echo " -InternalBattery-0 (id=1)	100%; charged; 0:00 remaining present: true"
+fi
+exit 0

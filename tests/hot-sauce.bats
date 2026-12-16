@@ -216,9 +216,19 @@ snapshot() {
     [ "$status" -eq 0 ]
     output_has "Hot sauce applied!"
     links_to "$HOME/.zshrc" "$(HS)/dotfiles/zshrc"
-    called "sudo pmset -a displaysleep 0"
+    called "sudo pmset -c displaysleep 0"
+    none_called "sudo pmset -b"
     called "killall Dock"
     [ "$(grep -c '^defaults write' "$STUB_LOG")" -gt 10 ]
+}
+
+@test "25b. on a laptop, the display sleeps after 10 minutes on battery and never on the charger" {
+    cd "$HOME"
+    run_clean FAKE_BATTERY=1 "$(HS)/setup.sh"
+    [ "$status" -eq 0 ]
+    called "sudo pmset -c displaysleep 0"
+    called "sudo pmset -b displaysleep 10"
+    none_called "sudo pmset -a"
 }
 
 @test "26. idempotency: a second run changes no files and installs or loads nothing" {

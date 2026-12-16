@@ -23,8 +23,8 @@ awake on AC power, but it has to stay running and dies at logout. The pmset
 profile is the setting macOS itself checks, so it survives reboots and needs
 nothing running.
 
-Display sleep is set separately, to `0` for all power sources, in
-`hot-sauce/macos-defaults.sh`.
+Display sleep is set separately in `hot-sauce/macos-defaults.sh`: never on the
+charger, 10 minutes on battery.
 
 **On battery: Caffeine Dose workflow.** This is
 [vanstrouble/caffeine-dose-alfred-workflow](https://github.com/vanstrouble/caffeine-dose-alfred-workflow),
