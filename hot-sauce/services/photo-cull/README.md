@@ -26,6 +26,23 @@ alone are ~1 GB in `~/.cache/huggingface`.
 `smoke_models.py` loads both models and scores whatever images you pass it;
 `setup.sh` runs it on a macOS wallpaper to prove the env works.
 
+## Extracting a Takeout chunk
+
+```sh
+python3 -I extract_chunk.py ~/Downloads/takeout-…-001.zip ~/Pictures --delete
+```
+
+Extracts into `~/Pictures/Takeout/` (every chunk merges into the same tree),
+checks every entry is on disk at its recorded size, prints `VERIFIED n/n`, and
+only then deletes the zip. Re-running finishes a partial extraction. Deleting
+the zip is safe because Google Photos keeps the originals until the very end,
+so a chunk can always be re-downloaded from Takeout.
+
+**Don't use `/usr/bin/unzip`.** Over SSH (no `LANG`), it can't create folders
+with non-ASCII names: an album called "Pepper 🌶️" failed with "Illegal byte
+sequence" and its 50 files were skipped. Python's `zipfile` handles UTF-8 names
+and Zip64.
+
 ## Culling-tool trial (Excire Foto vs Aftershoot vs digiKam)
 
 Run on the MacBook Air (all photo work moved there on 2026-12-16), after the
