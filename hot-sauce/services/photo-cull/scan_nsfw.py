@@ -104,24 +104,40 @@ def video_frames(path: Path, tmp: Path):
     from PIL import Image
 
     probe = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", str(path)],
+        ["ffprobe", "-v", "error", "-show_entries",
+         "stream=index,codec_type,nb_frames,duration:format=duration", "-of", "json", str(path)],
         capture_output=True,
         text=True,
     )
     try:
-        duration = float(json.loads(probe.stdout)["format"]["duration"])
-    except (KeyError, ValueError, json.JSONDecodeError):
+        info = json.loads(probe.stdout)
+    except json.JSONDecodeError:
+        info = {}
+    try:
+        duration = float(info["format"]["duration"])
+    except (KeyError, ValueError):
         duration = 0.0
+    # Pixel motion photos (.MP) carry two video streams: the clip and a 1-frame
+    # full-res still. ffmpeg defaults to the larger one, which yields no frames
+    # through the fps filter, so pick the stream with the most frames.
+    def frames_in(s):
+        try:
+            return int(s.get("nb_frames") or 0), float(s.get("duration") or 0)
+        except ValueError:
+            return 0, 0.0
+
+    videos = [s for s in info.get("streams", []) if s.get("codec_type") == "video"]
+    stream = ["-map", f"0:{max(videos, key=frames_in)['index']}"] if videos else []
     fps = 1 / FRAME_EVERY_S
     if duration > FRAME_EVERY_S * MAX_FRAMES:
         fps = MAX_FRAMES / duration  # spread the cap over the whole video
     scale = f"scale={DECODE_PX}:{DECODE_PX}:force_original_aspect_ratio=decrease"
-    cmd = ["ffmpeg", "-v", "error", "-nostdin", "-i", str(path), "-vf", f"fps={fps},{scale}",
+    cmd = ["ffmpeg", "-v", "error", "-nostdin", "-i", str(path), *stream, "-vf", f"fps={fps},{scale}",
            "-frames:v", str(MAX_FRAMES), "-q:v", "3", str(tmp / "f%04d.jpg")]
     run = subprocess.run(cmd, capture_output=True, text=True)
     files = sorted(tmp.glob("f*.jpg"))
     if not files:  # very short clip: take the first frame
-        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-i", str(path), "-vf", scale,
+        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-i", str(path), *stream, "-vf", scale,
                         "-frames:v", "1", str(tmp / "f0001.jpg")], capture_output=True)
         files = sorted(tmp.glob("f*.jpg"))
     if not files:
