@@ -12,16 +12,16 @@ if ! command -v mas >/dev/null 2>&1; then
 	else
 
 	if [ -e "$cwd/swag/apps" ]; then
-		if mas_setup; then
-			# Names can contain spaces ("iA Writer"), so read whole lines.
-			while IFS= read -r app <&3 || [ -n "$app" ]; do
-				[ -n "$app" ] || continue
-				KEY="${app%%::*}"
-				VALUE="${app##*::}"
-				install_application_via_app_store "$KEY" "$VALUE"
-			done 3< "$cwd/swag/apps"
-		else
-			print_warning "Please signin to App Store first. Skipping."
+		app_store_failed=0
+		# Names can contain spaces ("iA Writer"), so read whole lines.
+		while IFS= read -r app <&3 || [ -n "$app" ]; do
+			[ -n "$app" ] || continue
+			KEY="${app%%::*}"
+			VALUE="${app##*::}"
+			install_application_via_app_store "$KEY" "$VALUE" || app_store_failed=1
+		done 3< "$cwd/swag/apps"
+		if [ "$app_store_failed" = 1 ]; then
+			print_warning "Some App Store apps failed. Are you signed in to the App Store? Sign in, then run ./slay again."
 		fi
 	fi
 

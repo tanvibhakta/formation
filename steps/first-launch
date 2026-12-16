@@ -1,0 +1,37 @@
+# Formation step: first-launch. Sourced by ./slay, last in install mode;
+# relies on the helpers in ./twirl, on $cwd (the repo folder) and on
+# $FIRST_RUN, which slay sets to 1 when no earlier slay log exists.
+
+###############################################################################
+# FIRST RUN: open every app that needs you, all at once
+###############################################################################
+# Once per machine. Every app in swag/first-launch that installed is opened
+# together, so all the sign-ins and permission prompts can be done in one
+# sitting, then one checklist says what each needs and what is still missing.
+if [ "${FIRST_RUN:-0}" = 1 ] && [ -f "$cwd/swag/first-launch" ]; then
+	chapter "Opening the apps that need you…"
+	first_launch_appdir="${FORMATION_APPDIR:-/Applications}"  # FORMATION_APPDIR: test suite only
+	first_launch_opened=()
+	first_launch_missing=()
+	while IFS= read -r line || [ -n "$line" ]; do
+		[ -n "${line//[[:space:]]/}" ] || continue
+		app="${line%%::*}"
+		need="${line#*::}"
+		if [ -d "$first_launch_appdir/$app.app" ] || [ -d "/System/Applications/$app.app" ]; then
+			open -a "$app" && first_launch_opened+=("$app: $need")
+		else
+			first_launch_missing+=("$app")
+		fi
+	done < "$cwd/swag/first-launch"
+
+	printf "\n  ${bold}Opened, each waiting for you:${normal}\n"
+	for item in "${first_launch_opened[@]}"; do
+		printf "    • %s\n" "$item"
+	done
+	if (( ${#first_launch_missing} )); then
+		printf "\n  ${yellow}Not installed: %s${reset}\n" "${(j:, :)first_launch_missing}"
+	fi
+	printf "\n  ${bold}Then, in a terminal:${normal}\n"
+	printf "    1. gh auth login   (gives this Mac its GitHub key)\n"
+	printf "    2. ./slay          (retries failed installs, adds App Store apps and the private skill repos)\n"
+fi

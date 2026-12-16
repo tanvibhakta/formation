@@ -556,14 +556,6 @@ pnpm_setup() {
     esac
 }
 
-mas_setup() {
-    if mas account > /dev/null; then
-        return 0
-    else
-        return 1
-    fi
-}
-
 gem_install_or_update() {
     if gem list "$1" --installed > /dev/null; then
         gem update "$@"
@@ -620,11 +612,17 @@ install_application_via_brew() {
     fi
 }
 
+# Returns 1 when `mas install` fails. mas 7 has no way to ask whether the App
+# Store is signed in (`mas account` is gone), so a failed install is the only sign.
 install_application_via_app_store() {
 	if ! mas list | grep -- "$1" &> /dev/null; then
 		echo_install "Installing $2"
-		mas install "$1" >/dev/null
-		print_in_green "${bold}✓ installed!${normal}\n"
+		if mas install "$1" >/dev/null; then
+			print_in_green "${bold}✓ installed!${normal}\n"
+		else
+			print_warning "$2 failed to install. Skipping."
+			return 1
+		fi
 	else
 		print_success_muted "$2 already installed. Skipped."
 	fi
