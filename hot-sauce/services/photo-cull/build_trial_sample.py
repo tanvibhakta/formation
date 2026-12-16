@@ -18,6 +18,7 @@ category, burst group, timestamp and scores; compare_picks.py reads it.
 
 import argparse
 import csv
+import json
 import random
 import re
 import subprocess
@@ -33,6 +34,9 @@ register_heif_opener()
 
 TOOLS = ["excire", "aftershoot", "digikam"]
 NSFW_MANIFEST = Path.home() / "Pictures" / "_review-nsfw" / "manifest.csv"
+# In chunk 1's first sample, 28 of 401 photos scored >= 25% of a threshold (none
+# over). Leaving them out costs the trial nothing.
+NSFW_MARGIN = 0.25
 IMAGE_EXT = {".jpg", ".jpeg", ".heic"}
 # Chunk 1 (8,306 photos) has only 27 runs <=2 s apart (true bursts), but 241
 # runs (852 frames) <=10 s apart: phone shots of one scene, re-framed or waiting
@@ -98,6 +102,26 @@ def scan(takeout: Path) -> list[dict]:
         if i % 500 == 0:
             print(f"scanned {i}/{len(files)}", file=sys.stderr)
     return rows
+
+
+def nsfw_near_misses(takeout: Path) -> set[str]:
+    """Absolute paths of photos that scored >= NSFW_MARGIN of either NSFW threshold.
+
+    The NSFW pass moves only files over the thresholds; this keeps the ones that
+    came close out of a sample that gets shown side by side.
+    """
+    state = Path.home() / "Pictures" / "_photo-cull"
+    th = json.loads((state / "nsfw-thresholds.json").read_text())
+    root = takeout.resolve()
+    while root.name != "Takeout" and root != root.parent:
+        root = root.parent  # scores are keyed relative to the Takeout folder
+    near = set()
+    with open(state / "nsfw-scores.csv") as f:
+        for r in csv.DictReader(f):
+            ratio = max(float(r["freepik"] or 0) / th["freepik"], float(r["falconsai"] or 0) / th["falconsai"])
+            if ratio >= NSFW_MARGIN:
+                near.add(str(root / r["path"]))
+    return near
 
 
 def burst_groups(rows: list[dict]) -> list[list[dict]]:
@@ -183,6 +207,10 @@ def main() -> None:
         sys.exit(f"No {NSFW_MANIFEST}: run the NSFW pass (move_flagged.py) on this chunk first.")
 
     rows = scan(args.takeout)
+    near = nsfw_near_misses(args.takeout)
+    before = len(rows)
+    rows = [r for r in rows if str(r["path"].resolve()) not in near]
+    print(f"left out {before - len(rows)} photos within {NSFW_MARGIN:.0%} of an NSFW threshold", file=sys.stderr)
     chosen = pick(rows, random.Random(args.seed))
     copy_out(chosen, args.out)
     counts = defaultdict(int)
