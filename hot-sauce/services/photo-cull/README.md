@@ -26,6 +26,46 @@ alone are ~1 GB in `~/.cache/huggingface`.
 `smoke_models.py` loads both models and scores whatever images you pass it;
 `setup.sh` runs it on a macOS wallpaper to prove the env works.
 
+## Culling-tool trial (Excire Foto vs Aftershoot vs digiKam)
+
+Run on the MacBook Air (all photo work moved there on 2026-12-16), after the
+NSFW pass:
+
+```sh
+uv run build_trial_sample.py ~/Pictures/Takeout ~/Code/llm-workspace/<date>-cull-trial/sample
+# ...each app culls and tags its own folder and writes XMP...
+uv run compare_picks.py ~/Code/llm-workspace/<date>-cull-trial/sample
+uv run video_triage.py ~/Pictures/Takeout
+```
+
+| Script | What it does |
+|---|---|
+| `build_trial_sample.py` | ~400 photos: series of 3+ shots <=10 s apart from the most series-heavy days, plus the 50 blurriest, 50 darkest and 40 random. APFS-clones them into `excire/`, `aftershoot/`, `digikam/` (each app writes its own XMP). Refuses to run until `~/Pictures/_review-nsfw/manifest.csv` exists, and leaves out photos scoring >= 25% of either NSFW threshold. |
+| `compare_picks.py` | Reads every XMP field each app changed (embedded or sidecar), maps it to keep / reject / unsure, writes `compare/decisions.csv` and one contact sheet per series. |
+| `video_triage.py` | Lists a chunk's videos biggest first. Chunk 1: 1,154 videos are 26.6 GB of 49.6 GB. |
+
+Trial traps:
+
+- **Real bursts are rare in phone libraries.** Chunk 1 had 27 runs <=2 s apart
+  but 241 at <=10 s, so a "burst" here means a 10 s series. All of chunk 1's
+  6+ frame series were NSFW and were moved out.
+- **Aftershoot uploads photos by default.** Its import panel's "Help improve
+  Aftershoot's AI" is on, and turning it off asks "Stop sharing your photos?".
+  It is `participate` in `~/Library/Application Support/Aftershoot/config.json`;
+  set it to `false` with the app quit. `write_subject_keywords: true` in the
+  same file makes Aftershoot write subject keywords.
+- **Installing without a password prompt:** digiKam's `.pkg` scripts only
+  remove old paths and ad-hoc sign the binaries, so `pkgutil --expand-full` +
+  `ditto` into `/Applications` + `codesign -s -` works for an admin user. Excire's
+  `.pkg` writes its trial marker to `/Library/Application Support/.excire-foto/`,
+  so it needs `sudo installer`.
+- **Trials:** Excire Foto 14 days and Aftershoot 30 days, neither with a photo
+  cap. Excire's trial marker is per machine.
+- **`open -a Aftershoot <folder>`** imports a folder as an album, so no click is needed.
+- **Driving the apps over Screen Sharing is unreliable:** clicks land where the
+  remote pointer last was. Run the GUI steps in a Claude session on the Air
+  itself.
+
 ## Decisions and traps
 
 - **No NSFWJS.** It needs `@tensorflow/tfjs-node`, whose last release (4.22)
