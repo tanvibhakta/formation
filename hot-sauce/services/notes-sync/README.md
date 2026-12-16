@@ -75,8 +75,10 @@ Then remove the old Dropbox folder pair, so only one service writes the vault.
   `.DS_Store` and Obsidian's per-device `workspace.json` files stay local.
 - **`iA Writer/.git` is synced** as plain files. Commit from one Mac at a time.
 - **iA Writer's library location can't be scripted**: it is a sandboxed app
-  that stores a security-scoped bookmark. Set it once per Mac in iA Writer's
-  Settings → Library → add `~/Notes`.
+  that stores a security-scoped bookmark. Set it once per Mac: Go → Add
+  Location… → `~/Notes/iA Writer`, and again for `~/Notes/Writing z10n`; then
+  right-click any old Dropbox location in the sidebar → Remove from Locations
+  (that leaves the files alone).
 
 ## Moving off Dropbox (16 Dec 2026)
 
