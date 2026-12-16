@@ -46,7 +46,7 @@ and Zip64.
 ## NSFW pass
 
 The first filter on each Takeout chunk, before culling and tagging. Run from
-this folder on the Mini, after each chunk is extracted into `~/Pictures/Takeout/`:
+this folder on the machine with the photos (the MacBook Air since 2026-12-16), after each chunk is extracted into `~/Pictures/Takeout/`:
 
 ```sh
 .venv/bin/python scan_nsfw.py        # score new files (skips ones already scored)
@@ -63,7 +63,24 @@ open ~/Pictures/_review-nsfw/review.html
 | `calibrate_nsfw.py` | Score bands and flagged counts per threshold; writes `~/Pictures/_photo-cull/calibration.html` with sample photos per band. |
 | `move_flagged.py` | Moves files over either threshold, with their `.json`, to `~/Pictures/_review-nsfw/` (same folders). Writes `manifest.csv` and `review.html`. |
 | `restore_flagged.py` | Puts false positives back, by path, by the list `review.html` downloads, or `--all`. |
+| `nsfw_watch.py` | Unattended: as each Takeout zip finishes downloading, extracts it (`--extract`), scans it and moves what's flagged. |
 | `test_move_restore.py` | Runs move and restore on a fake Takeout (dummy files, throwaway `HOME`). |
+| `test_watch.py` | Runs the watcher on a fake `~/Downloads` (wallpapers, a test video, a Timeline zip). |
+
+**Unattended, while chunks download** (after thresholds are saved):
+
+```sh
+nohup caffeinate -is .venv/bin/python nsfw_watch.py --extract >> ~/Pictures/_photo-cull/watch.log 2>&1 &
+tail -f ~/Pictures/_photo-cull/watch.log
+pkill -f nsfw_watch.py   # when the last chunk is done
+```
+
+It handles one zip at a time, waits for disk space (unpacked size + 20 GB),
+deletes a zip only after `extract_chunk.py` prints `VERIFIED`, ignores zips
+without Google Photos, and pauses while anyone else runs `extract_chunk.py`.
+Start it from an SSH session: macOS privacy rules let SSH read `~/Downloads`
+and `~/Pictures`, while a LaunchAgent would wait on a permission prompt.
+`caffeinate -is` keeps the Mac awake on power, so check the Air stays plugged in.
 
 - **Flag if either model fires.** Freepik's score is P(low)+P(medium)+P(high);
   Falconsai's is P(nsfw). Recall beats precision: every flagged file gets a

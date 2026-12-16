@@ -95,6 +95,13 @@ def main():
         assert "late json picked up: 1" in out, out
         assert (review / p20 / "IMG_5.jpg.supplemental-metadata.json").exists()
 
+        # Re-extracting a chunk brings a moved file back; it still leaves Takeout.
+        (takeout / p20 / "IMG_2(1).jpg").write_text(p20 + "IMG_2(1).jpg")
+        out = run(home, "move_flagged.py")
+        assert "1 files to move" in out, out
+        assert not (takeout / p20 / "IMG_2(1).jpg").exists()
+        assert (review / p20 / "IMG_2(1) (2).jpg").exists() and (review / p20 / "IMG_2(1).jpg").exists()
+
         # Restore the year-folder copy of IMG_1 (as review.html's list would name it) and IMG_5.
         lst = home / "restore-list.txt"
         lst.write_text(f"{p20}IMG_1.jpg\n{p20}IMG_5.jpg\n")
@@ -111,7 +118,8 @@ def main():
         out = run(home, "restore_flagged.py", "--all")
         left = [p for p in review.rglob("*") if p.is_file() and p.suffix not in (".html", ".csv")
                 and not p.name.endswith(".json")]
-        assert not left, left
+        # The re-extracted duplicate can't go back: its original path is taken.
+        assert [p.name for p in left] == ["IMG_2(1) (2).jpg"], left
         # Nothing was ever deleted: every original name is back in Takeout.
         for rel in FILES:
             assert (takeout / rel).exists(), rel

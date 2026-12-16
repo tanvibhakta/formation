@@ -105,9 +105,12 @@ def main():
     jsons = {r["path"]: find_json(root / r["path"]) for r in todo}
     for r in todo:
         src, dst = root / r["path"], review / r["path"]
-        if dst.exists():
-            print(f"skip (already in review folder): {r['path']}")
-            continue
+        # Re-extracting a chunk brings back files already moved; the copy still
+        # goes to review (as "name (2).jpg") so nothing flagged stays in Takeout.
+        n = 2
+        while dst.exists():
+            dst = (review / r["path"]).with_stem(f"{Path(r['path']).stem} ({n})")
+            n += 1
         j = jsons[r["path"]]
         jdst = review / j.relative_to(root) if j else None
         action = place_json(src, j, jdst, moving, cache, args.dry_run) if j else "none"
