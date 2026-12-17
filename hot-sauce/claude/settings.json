@@ -9,6 +9,7 @@
       "mcp__chrome-devtools",
       "Bash(/Users/tanvibhakta/.hermes/hermes-agent/venv/bin/hermes send:*)",
       "Bash(codex exec:*)",
+      "Bash(paid-eval *)",
       "Read(*)",
       "Write(*)",
       "Edit(*)",
@@ -121,6 +122,11 @@
           {
             "type": "command",
             "command": "\"$HOME/.claude/hooks/block-vibechk-main-commit.sh\"",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "\"$HOME/.claude/hooks/block-foreground-poll.sh\"",
             "timeout": 5
           }
         ]
