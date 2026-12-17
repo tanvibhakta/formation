@@ -58,6 +58,19 @@ add an account and a folder pair:
 
 Then remove the old Dropbox folder pair, so only one service writes the vault.
 
+- **SFTP is a paid Autosync feature**: a 14-day trial, then a one-time "Sync
+  with FTP/SFTP" licence (₹650 in Dec 2026). Kept over Syncthing-Fork on
+  16-17 Dec 2026, so the phone keeps the app it already used.
+- **Tailscale must be connected** for `100.74.173.13` to answer; with it off,
+  Autosync reports "failed to connect ... after 15000ms". Set Tailscale as the
+  phone's always-on VPN.
+- **Check the host key** when Autosync asks: it must match
+  `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the hub.
+
+On 17 Dec 2026 the phone's existing pair ("writing", `Documents/iA Writer`)
+was repointed to `/Users/tanvibhakta/Notes/iA Writer`; its first sync moved 0
+files, since the phone and the hub already matched.
+
 ## Traps
 
 - **The file watcher missed every change on the Big MacBook Pro** (16 Dec
