@@ -47,7 +47,7 @@ Hold ⌘ with either keyword to let the display sleep.
   cover the lid.
 - **Caffeine Dose runs `pkill -x caffeinate`** when it starts or stops. That
   kills *every* `caffeinate` process, including ones other tools started.
-- **Alfred's live sync folder is `~/Dropbox/Alfred preferences`**, not the
-  `hot-sauce/alfred` copy that `setup.sh` points it at. The script reads
-  whichever folder Alfred is actually using, so it won't install the workflow
-  twice.
+- **Alfred's sync folder is `hot-sauce/alfred`** on every Mac (Alfred 5). The
+  old `~/Dropbox/Alfred preferences` copy was retired with Dropbox in Dec 2026.
+  The script reads whichever folder Alfred is actually using, so it won't
+  install the workflow twice.

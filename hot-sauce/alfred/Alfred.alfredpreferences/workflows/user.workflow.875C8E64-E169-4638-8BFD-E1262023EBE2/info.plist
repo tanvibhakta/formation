@@ -78,7 +78,7 @@ else
 fi
 
 FILENAME="Week of $MONTH $DAY$SUFFIX, $YEAR.md"
-DIRPATH="/Users/tanvibhakta/Dropbox/iA Writer/tanvibhakta.in/Weeknotes"
+DIRPATH="$HOME/Notes/iA Writer/tanvibhakta.in/Weeknotes"
 FILEPATH="$DIRPATH/$FILENAME"
 
 mkdir -p "$DIRPATH"

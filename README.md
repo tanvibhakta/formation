@@ -159,7 +159,6 @@ The setup process will install:
 <summary>Utilities</summary>
 
 * [1Password](https://1password.com/) for password management.
-* [Dropbox](https://www.dropbox.com) for cloud file storage.
 * [Divvy](http://mizage.com/divvy/) for better window management.
 * [Encrypto](https://macpaw.com/encrypto) for securing files.
 * [ExpressVPN](https://www.expressvpn.com/) for privacy.
