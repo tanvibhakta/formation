@@ -67,6 +67,17 @@ def main():
                     help="pass to scan_nsfw.py: don't re-score files whose only change is written metadata")
     args = ap.parse_args()
     py = sys.executable
+    # One watcher at a time: two once ran side by side, one extracting a chunk
+    # while the other scanned, and stopping one stopped both.
+    import fcntl
+
+    lock_path = PICTURES / "_photo-cull" / "watch.lock"
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    lock = open(lock_path, "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit(f"another nsfw_watch.py is running (lock: {lock_path})")
     log(f"watching {args.downloads} (extract={args.extract}) every {args.interval}s")
 
     ignored = {}  # zip path -> (size, mtime) when it was skipped or failed

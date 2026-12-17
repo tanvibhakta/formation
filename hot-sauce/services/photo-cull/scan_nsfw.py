@@ -20,6 +20,7 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import random
 import subprocess
 import sys
@@ -182,10 +183,27 @@ def main():
                          "(after XMP ratings/keywords are written into the files: same pixels, new size)")
     args = ap.parse_args()
 
+    # One scan at a time: two scans appending to the same CSV interleave rows
+    # and score the same files twice. (Two watchers once ran side by side.)
+    import fcntl
+
+    args.scores.parent.mkdir(parents=True, exist_ok=True)
+    lock = open(args.scores.with_suffix(".lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit(f"another scan_nsfw.py is running (lock: {lock.name})")
+
+    # Shells started from SSH or nohup often lack Homebrew on PATH; ffmpeg lives there.
+    os.environ["PATH"] += os.pathsep + os.pathsep.join(["/opt/homebrew/bin", "/usr/local/bin"])
     # A Homebrew upgrade of one of ffmpeg's libraries (x265) once left ffmpeg
     # unable to start, which turned every video into an "error" row.
-    if subprocess.run(["ffmpeg", "-version"], capture_output=True).returncode != 0:
-        sys.exit("ffmpeg does not run (try: brew upgrade ffmpeg || brew reinstall ffmpeg)")
+    try:
+        ffmpeg_ok = subprocess.run(["ffmpeg", "-version"], capture_output=True).returncode == 0
+    except FileNotFoundError:
+        ffmpeg_ok = False
+    if not ffmpeg_ok:
+        sys.exit("ffmpeg does not run or isn't installed (try: brew upgrade ffmpeg || brew install ffmpeg)")
 
     import torch
     from pillow_heif import register_heif_opener
