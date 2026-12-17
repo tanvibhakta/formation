@@ -1,0 +1,92 @@
+#!/bin/bash
+
+###############################################################################
+# paid-eval: the one way an agent starts a paid into eval.
+#
+#   paid-eval <eval-script> --cap-usd <N> [--pr <number>] [-- <eval args>]
+#   e.g. paid-eval eval:guards --cap-usd 5 --pr 2601 -- --repeat 3
+#
+# Run from an into checkout or worktree, with the eval name and cap the
+# coordinator granted. It refuses without both, reads CF_AIG_TOKEN and
+# JEV_API_KEY through the mini's 1Password service account for this one
+# command only (op run masks them in output), and appends one JSON line per
+# run to ~/Library/Logs/paid-evals.jsonl for the coordinator.
+#
+# The cap is checked after the run against the runner spend the eval prints
+# ("spend: runner $…"); into's evals cannot yet stop partway at a cap. Judge
+# spend is printed in tokens, not dollars, so it is logged but not capped.
+###############################################################################
+
+set -uo pipefail
+
+LOG="${PAID_EVAL_LOG:-$HOME/Library/Logs/paid-evals.jsonl}"
+OP_KEYCHAIN_ITEM="op-service-account-mini"
+die() { echo "paid-eval: $*" >&2; exit 2; }
+usage="usage: paid-eval <eval-script> --cap-usd <N> [--pr <number>] [-- <eval args>]"
+
+[ $# -ge 1 ] || die "$usage"
+script="$1"; shift
+cap=""; pr=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --cap-usd) cap="${2:-}"; shift 2 || die "$usage" ;;
+        --pr) pr="${2:-}"; shift 2 || die "$usage" ;;
+        --) shift; break ;;
+        *) die "unexpected '$1'. $usage" ;;
+    esac
+done
+
+[[ "$script" =~ ^eval(:[a-z0-9-]+)?$ ]] || die "'$script' is not an eval script name (eval or eval:<name>). $usage"
+[[ "$cap" =~ ^[0-9]+(\.[0-9]+)?$ ]] && awk -v c="$cap" 'BEGIN{exit !(c > 0)}' \
+    || die "a granted cost cap is required: --cap-usd <dollars greater than 0>"
+[ -z "$pr" ] || [[ "$pr" =~ ^[0-9]+$ ]] || die "--pr takes a PR number"
+
+root="$(git rev-parse --show-toplevel 2>/dev/null)" || die "run from an into checkout or worktree"
+[ "$(jq -r '.name // empty' "$root/package.json" 2>/dev/null)" = "into" ] \
+    || die "$root is not an into checkout"
+jq -e --arg s "$script" '.scripts[$s]' "$root/package.json" >/dev/null \
+    || die "into has no '$script' script"
+
+refs="$HOME/.config/paid-eval/refs.json"
+CF_REF="$(jq -er '.CF_REF | select(startswith("op://"))' "$refs")" || die "missing CF_REF in $refs"
+JEV_REF="$(jq -er '.JEV_REF | select(startswith("op://"))' "$refs")" || die "missing JEV_REF in $refs"
+
+token="$(security find-generic-password -s "$OP_KEYCHAIN_ITEM" -w 2>/dev/null)"
+[ -n "$token" ] || die "no 1Password service account token in the Keychain ($OP_KEYCHAIN_ITEM)"
+
+out="$(mktemp -t paid-eval)"
+start="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+echo "paid-eval: $script, cap \$$cap${pr:+, PR #$pr}" >&2
+(
+    cd "$root" &&
+    OP_SERVICE_ACCOUNT_TOKEN="$token" CF_AIG_TOKEN="$CF_REF" JEV_API_KEY="$JEV_REF" \
+        op run -- bun run "$script" "$@"
+) 2>&1 | tee "$out"
+status=${PIPESTATUS[0]}
+unset token
+
+# Sum every "spend: runner $X" line; a parallel run may print one per batch.
+cost="$(sed -nE 's/.*spend: runner \$([0-9.]+).*/\1/p' "$out" | awk '{s+=$1} END{if (NR) print s + 0}')"
+judge="$(sed -nE 's/.*spend: runner \$[0-9.]+, (judge [^,]*).*/\1/p' "$out" | tail -1)"
+rm -f "$out"
+over=false
+[ -n "$cost" ] && awk -v a="$cost" -v c="$cap" 'BEGIN{exit !(a > c)}' && over=true
+
+mkdir -p "$(dirname "$LOG")"
+jq -cn --arg start "$start" --arg end "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    --arg script "$script" --arg cap "$cap" --arg cost "$cost" --arg judge "$judge" \
+    --arg pr "$pr" --arg branch "$(git -C "$root" branch --show-current 2>/dev/null)" \
+    --arg cwd "$root" --argjson exit "$status" --argjson over "$over" \
+    '{start:$start, end:$end, script:$script, cap_usd:($cap|tonumber),
+      runner_cost_usd:(if $cost == "" then null else ($cost|tonumber) end), judge:$judge,
+      over_cap:$over, pr:(if $pr == "" then null else ($pr|tonumber) end),
+      branch:$branch, cwd:$cwd, exit:$exit}' >> "$LOG"
+
+if [ -z "$cost" ]; then
+    echo "paid-eval: no spend line in the output; cost unknown, logged to $LOG" >&2
+elif $over; then
+    echo "paid-eval: OVER CAP: runner spend \$$cost exceeded the granted \$$cap. Tell the coordinator." >&2
+else
+    echo "paid-eval: runner spend \$$cost of \$$cap cap; logged to $LOG" >&2
+fi
+exit "$status"

@@ -43,6 +43,9 @@ setup() {
     FIXTURES="$BATS_TEST_DIRNAME/fixtures"
 
     mkdir -p "$HOME/Code" "$FAKE" "$REALBIN"
+    # The mini's /etc/zshenv prepends real Homebrew even under env -i.
+    # Restore the test PATH for every zsh, including nested setup scripts.
+    printf '%s\n' 'export PATH="$FORMATION_TEST_PATH"' > "$FAKE/.zshenv"
     cp -Rc "$REPO_CACHE" "$FORMATION"  # -c: APFS clone, near-instant
     : > "$STUB_LOG"
     # The scripts say `#!/usr/bin/env bash`; give them Homebrew bash, as on the
@@ -80,9 +83,15 @@ run_clean() {
     local -a vars=()
     while [[ "${1:-}" == *=* ]]; do vars+=("$1"); shift; done
     # RUN_SEPARATE_STDERR=1: keep stderr out of $output, in $stderr instead.
-    run ${RUN_SEPARATE_STDERR:+--separate-stderr} env -i \
-        HOME="$HOME" \
-        PATH="$STUBS:$REALBIN:/usr/bin:/bin:/usr/sbin:/sbin" \
+    local test_path="$STUBS:$REALBIN:/usr/bin:/bin:/usr/sbin:/sbin"
+    local -a clean_env=(env -i HOME="$HOME" PATH="$test_path"
+        ZDOTDIR="$FAKE" FORMATION_TEST_PATH="$test_path")
+    # Fail before slay can modify the host if zsh skipped the test startup file.
+    "${clean_env[@]}" /bin/zsh -c '[[ $PATH == "$FORMATION_TEST_PATH" && $(command -v brew) == "$1/brew" ]]' _ "$STUBS" || {
+        echo "Unsafe test PATH: zsh must use the Homebrew stub" >&2
+        return 1
+    }
+    run ${RUN_SEPARATE_STDERR:+--separate-stderr} "${clean_env[@]}" \
         TERM=xterm-256color LANG=en_US.UTF-8 \
         FAKE="$FAKE" STUB_LOG="$STUB_LOG" FIXTURES="$FIXTURES" \
         FORMATION_TTY=/dev/stdin FORMATION_APPDIR="$HOME/Applications" \
