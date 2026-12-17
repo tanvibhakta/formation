@@ -92,8 +92,9 @@ def main():
         if r["sha1"] in restored_sha1 or str(src) in restored_paths:
             continue
         if str(src.stat().st_size) != r["size"]:
-            print(f"skip (changed since scored; re-run scan_nsfw.py): {r['path']}")
-            continue
+            # Usually XMP ratings/keywords written into the file after scoring:
+            # same pixels, so the score still holds and the file still moves.
+            print(f"note: size changed since scored, moving anyway: {r['path']}")
         todo.append(r)
     moving = {root / r["path"] for r in todo}
     print(f"thresholds: freepik >= {fp_t}, falconsai >= {fa_t}; {len(todo)} files to move")

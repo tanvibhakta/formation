@@ -61,6 +61,21 @@ def main():
         out = subprocess.run([sys.executable, "nsfw_watch.py", "--extract", "--once"],
                              cwd=HERE, env=env, capture_output=True, text=True)
         assert "0 to score" in out.stdout and "moved" not in out.stdout, out.stdout
+
+        # Metadata written into a scored file changes its size: a plain scan re-scores
+        # it, --skip-known-paths doesn't (same pixels, same score).
+        photo = home / "Pictures/Takeout" / album.removeprefix("Takeout/") / "IMG_0.heic"
+        photo.parent.mkdir(parents=True, exist_ok=True)
+        moved = review / "IMG_0.heic"
+        moved.rename(photo)
+        with open(photo, "ab") as f:
+            f.write(b"<xmp>rating=5</xmp>")
+        out = subprocess.run([sys.executable, "scan_nsfw.py", "--skip-known-paths"],
+                             cwd=HERE, env=env, capture_output=True, text=True)
+        assert "0 to score" in out.stdout, out.stdout + out.stderr
+        out = subprocess.run([sys.executable, "scan_nsfw.py", "--limit", "1"],
+                             cwd=HERE, env=env, capture_output=True, text=True)
+        assert "1 to score" in out.stdout, out.stdout + out.stderr
     print("ok: nsfw_watch extracts, scans and moves one chunk, and ignores the rest")
 
 

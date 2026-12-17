@@ -177,6 +177,9 @@ def main():
     ap.add_argument("--limit", type=int, help="score at most N new files, then stop")
     ap.add_argument("--sample", type=int, help="score N new files picked at random (for calibration)")
     ap.add_argument("--workers", type=int, default=6, help="decode/ffmpeg threads")
+    ap.add_argument("--skip-known-paths", action="store_true",
+                    help="treat a path already scored as done even if its size changed "
+                         "(after XMP ratings/keywords are written into the files: same pixels, new size)")
     args = ap.parse_args()
 
     # A Homebrew upgrade of one of ffmpeg's libraries (x265) once left ffmpeg
@@ -193,6 +196,7 @@ def main():
     done_rows = latest_scores(args.scores)
     # A file that errored last time is tried again; its new row supersedes the old.
     done = {(r["path"], r["size"]) for r in done_rows if not r["error"]}
+    done_paths = {p for p, _ in done}
     known = {r["sha1"]: r for r in done_rows if r["sha1"] and not r["error"] and r["freepik"]}
 
     todo = []
@@ -203,7 +207,7 @@ def main():
         if kind is None:
             continue
         rel = str(path.relative_to(root))
-        if (rel, str(path.stat().st_size)) in done:
+        if (rel, str(path.stat().st_size)) in done or (args.skip_known_paths and rel in done_paths):
             continue
         todo.append((path, rel, kind))
     if args.sample:

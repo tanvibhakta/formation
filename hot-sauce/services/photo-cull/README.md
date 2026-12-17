@@ -70,9 +70,9 @@ open ~/Pictures/_review-nsfw/review.html
 **Unattended, while chunks download** (after thresholds are saved):
 
 ```sh
-nohup caffeinate -is .venv/bin/python nsfw_watch.py --extract >> ~/Pictures/_photo-cull/watch.log 2>&1 &
+nohup caffeinate -is .venv/bin/python nsfw_watch.py --extract --skip-known-paths >> ~/Pictures/_photo-cull/watch.log 2>&1 &
 tail -f ~/Pictures/_photo-cull/watch.log
-pkill -f nsfw_watch.py   # when the last chunk is done
+pkill -f 'nsfw_watch[.]py'   # when the last chunk is done ([.] stops pkill matching its own shell)
 ```
 
 It handles one zip at a time, waits for disk space (unpacked size + 20 GB),
@@ -81,6 +81,12 @@ without Google Photos, and pauses while anyone else runs `extract_chunk.py`.
 Start it from an SSH session: macOS privacy rules let SSH read `~/Downloads`
 and `~/Pictures`, while a LaunchAgent would wait on a permission prompt.
 `caffeinate -is` keeps the Mac awake on power, so check the Air stays plugged in.
+
+**After XMP has been written into Takeout files** (culling ratings, keywords),
+add `--skip-known-paths` to `nsfw_watch.py` or `scan_nsfw.py`. A file is
+normally re-scored when its size changes; metadata writes change the size but
+not the pixels, so this skips any path already scored. `move_flagged.py`
+still moves a flagged file whose size changed since scoring.
 
 - **Flag if either model fires.** Freepik's score is P(low)+P(medium)+P(high);
   Falconsai's is P(nsfw). Recall beats precision: every flagged file gets a

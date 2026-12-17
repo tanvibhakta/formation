@@ -63,6 +63,8 @@ def main():
     ap.add_argument("--interval", type=int, default=120, help="seconds between checks")
     ap.add_argument("--min-free-gb", type=float, default=20)
     ap.add_argument("--once", action="store_true", help="one pass, then exit (for testing)")
+    ap.add_argument("--skip-known-paths", action="store_true",
+                    help="pass to scan_nsfw.py: don't re-score files whose only change is written metadata")
     args = ap.parse_args()
     py = sys.executable
     log(f"watching {args.downloads} (extract={args.extract}) every {args.interval}s")
@@ -107,7 +109,7 @@ def main():
                 extracted = True
                 break  # scan and move this chunk before starting the next
 
-        scan = run([py, "scan_nsfw.py"])
+        scan = run([py, "scan_nsfw.py", *(["--skip-known-paths"] if args.skip_known_paths else [])])
         m = re.search(r"; (\d+) to score", scan.stdout)
         scored = int(m.group(1)) if m else 0
         if scan.returncode != 0:
