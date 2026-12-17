@@ -43,6 +43,76 @@ with non-ASCII names: an album called "Pepper 🌶️" failed with "Illegal byte
 sequence" and its 50 files were skipped. Python's `zipfile` handles UTF-8 names
 and Zip64.
 
+## NSFW pass
+
+The first filter on each Takeout chunk, before culling and tagging. Run from
+this folder on the machine with the photos (the MacBook Air since 2026-12-16), after each chunk is extracted into `~/Pictures/Takeout/`:
+
+```sh
+.venv/bin/python scan_nsfw.py        # score new files (skips ones already scored)
+.venv/bin/python calibrate_nsfw.py   # first chunk only: see the spread, pick thresholds
+.venv/bin/python move_flagged.py --freepik A --falconsai B --dry-run
+.venv/bin/python move_flagged.py --freepik A --falconsai B   # later chunks: no flags
+open ~/Pictures/_review-nsfw/review.html
+.venv/bin/python restore_flagged.py --list ~/Downloads/restore-list.txt
+```
+
+| Script | Does |
+|---|---|
+| `scan_nsfw.py` | Scores every photo and video with both models; appends to `~/Pictures/_photo-cull/nsfw-scores.csv`. Moves nothing. |
+| `calibrate_nsfw.py` | Score bands and flagged counts per threshold; writes `~/Pictures/_photo-cull/calibration.html` with sample photos per band. |
+| `move_flagged.py` | Moves files over either threshold, with their `.json`, to `~/Pictures/_review-nsfw/` (same folders). Writes `manifest.csv` and `review.html`. |
+| `restore_flagged.py` | Puts false positives back, by path, by the list `review.html` downloads, or `--all`. |
+| `nsfw_watch.py` | Unattended: as each Takeout zip finishes downloading, extracts it (`--extract`), scans it and moves what's flagged. |
+| `test_move_restore.py` | Runs move and restore on a fake Takeout (dummy files, throwaway `HOME`). |
+| `test_watch.py` | Runs the watcher on a fake `~/Downloads` (wallpapers, a test video, a Timeline zip). |
+
+**Unattended, while chunks download** (after thresholds are saved):
+
+```sh
+nohup caffeinate -is .venv/bin/python nsfw_watch.py --extract --skip-known-paths >> ~/Pictures/_photo-cull/watch.log 2>&1 &
+tail -f ~/Pictures/_photo-cull/watch.log
+pkill -f 'nsfw_watch[.]py'   # when the last chunk is done ([.] stops pkill matching its own shell)
+```
+
+It handles one zip at a time, waits for disk space (unpacked size + 20 GB),
+deletes a zip only after `extract_chunk.py` prints `VERIFIED`, ignores zips
+without Google Photos, and pauses while anyone else runs `extract_chunk.py`.
+Start it from an SSH session: macOS privacy rules let SSH read `~/Downloads`
+and `~/Pictures`, while a LaunchAgent would wait on a permission prompt.
+`caffeinate -is` keeps the Mac awake on power, so check the Air stays plugged in.
+
+**After XMP has been written into Takeout files** (culling ratings, keywords),
+add `--skip-known-paths` to `nsfw_watch.py` or `scan_nsfw.py`. A file is
+normally re-scored when its size changes; metadata writes change the size but
+not the pixels, so this skips any path already scored. `move_flagged.py`
+still moves a flagged file whose size changed since scoring.
+
+- **Flag if either model fires.** Freepik's score is P(low)+P(medium)+P(high);
+  Falconsai's is P(nsfw). Recall beats precision: every flagged file gets a
+  human look, a missed one gets re-uploaded.
+- **Scores are kept, decisions aren't.** The CSV holds raw scores, so
+  thresholds can change without re-scoring. They are saved to
+  `~/Pictures/_photo-cull/nsfw-thresholds.json` on first use.
+- **Re-runs are incremental.** A file is skipped when its relative path and
+  size are already in the CSV; a file that errored is retried. Identical bytes
+  (the same photo in a year folder and in albums) reuse the first score.
+- **Videos:** one frame every 2 s, at most 60 spread over the whole video.
+  The worst frame sets the score, and `review.html` opens the video there.
+- **Takeout `.json` matching:** `IMG.jpg` → `IMG.jpg.supplemental-metadata.json`;
+  `IMG(1).jpg` → `IMG.jpg.supplemental-metadata(1).json`; `IMG-edited.jpg`
+  shares `IMG.jpg`'s (so it is copied, not moved, if the original stays);
+  extensionless `MVIMG_*` motion photos (MP4s) use `MVIMG_*.jpg.…json`;
+  truncated names are matched by prefix. Takeout splits photos and their json
+  across zips, so each `move_flagged.py` run also collects json that arrived
+  after its photo moved.
+- **A restored photo stays restored.** `move_flagged.py` skips anything
+  restored and any copy of it (same bytes) from another album.
+- **Nothing here deletes.** Once the review is done, deleting the pile is a
+  separate step: `trash ~/Pictures/_review-nsfw/"Google Photos"` (macOS's
+  `trash` moves to the Trash). Google Photos keeps the originals until the
+  final cleanup, so even that is recoverable.
+
 ## Decisions and traps
 
 - **No NSFWJS.** It needs `@tensorflow/tfjs-node`, whose last release (4.22)
@@ -59,6 +129,10 @@ and Zip64.
   with ShieldGemma 2.
 - **Python 3.13, not Homebrew's python3.** torch wheels lag new CPython
   releases; `.python-version` pins 3.13 and `uv` downloads it.
+- **`setup.sh` checks that ffmpeg runs, not just that it exists.** On
+  2026-12-16 a Homebrew upgrade of `x265` left ffmpeg linking a removed
+  `libx265.217.dylib`, so every video failed to decode; `brew upgrade ffmpeg`
+  fixed it. `scan_nsfw.py` also refuses to start if ffmpeg is broken.
 - **HEIC works directly.** `pillow-heif` registers a PIL opener, so phone
   `.heic` files need no conversion.
 - **digiKam isn't a Homebrew cask any more.** Homebrew disabled it on
