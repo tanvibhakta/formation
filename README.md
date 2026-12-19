@@ -90,7 +90,7 @@ Each machine has a role, set by one word in `~/.formation-role`. With no file, t
 | `daily` | `swag/<list>` and `swag/daily/<list>` | the laptops |
 | `server` | `swag/<list>` and `swag/server/<list>` | the always-on Intel MacBook |
 
-`swag/` itself holds only what every machine needs: the tools the server's services use (git, gh, tmux, ripgrep, Tailscale, the 1Password CLI, Claude Code, OrbStack). Desktop apps, App Store apps and the first-launch checklist live in `swag/daily/`. The role is shown in slay's banner. To make a machine the server:
+`swag/` itself holds only what every machine needs: the tools the server's services use (git, gh, tmux, ripgrep, Tailscale, the 1Password CLI, OrbStack). Laptops take `claude-code@latest` from `swag/daily/casks`; the server takes the stable `claude-code` from `swag/server/casks`. Desktop apps, App Store apps and the first-launch checklist live in `swag/daily/`. The role is shown in slay's banner. To make a machine the server:
 
 ```sh
 echo server > ~/.formation-role
