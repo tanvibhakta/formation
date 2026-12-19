@@ -5,10 +5,10 @@
 ###############################################################################
 # FIRST RUN: open every app that needs you, all at once
 ###############################################################################
-# Once per machine. Every app in swag/first-launch that installed is opened
+# Once per machine. Every app in swag/first-launch (swag/daily/first-launch on a laptop) that installed is opened
 # together, so all the sign-ins and permission prompts can be done in one
 # sitting, then one checklist says what each needs and what is still missing.
-if [ "${FIRST_RUN:-0}" = 1 ] && [ -f "$cwd/swag/first-launch" ]; then
+if [ "${FIRST_RUN:-0}" = 1 ] && [ -f "$SWAG/first-launch" ]; then
 	chapter "Opening the apps that need you…"
 	first_launch_appdir="${FORMATION_APPDIR:-/Applications}"  # FORMATION_APPDIR: test suite only
 	first_launch_opened=()
@@ -22,7 +22,7 @@ if [ "${FIRST_RUN:-0}" = 1 ] && [ -f "$cwd/swag/first-launch" ]; then
 		else
 			first_launch_missing+=("$app")
 		fi
-	done < "$cwd/swag/first-launch"
+	done < "$SWAG/first-launch"
 
 	printf "\n  ${bold}Opened, each waiting for you:${normal}\n"
 	for item in "${first_launch_opened[@]}"; do
