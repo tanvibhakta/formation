@@ -23,6 +23,7 @@ UPSTREAMS = {
     "todoist": ("https://ai.todoist.net/mcp", 53793),
     "into_v2": (PRIVATE["INTO_V2_URL"], 53796),
     "vibechk": (PRIVATE["VIBECHK_URL"], 53797),
+    "fold": ("https://mcp.fold.money/mcp", 53798),
 }
 async def discover_metadata(client, url):
     """Find the upstream's OAuth server metadata (RFC 9728, then RFC 8414)."""
