@@ -51,7 +51,7 @@ Every run (including `./slay update`) is also saved to `~/Library/Logs/formation
 
 ### A new Mac's first run
 
-When that log folder holds no earlier run, slay treats the run as the Mac's first. At the end it opens every app in `swag/first-launch` (one per line, `App Name::what it needs`) all at once, so every sign-in and permission prompt can be done in one sitting. Then it prints a checklist: what each app needs, which listed apps didn't install, and what's left in the terminal (`gh auth login`, then `./slay` again). This happens once per machine.
+When that log folder holds no earlier run, slay treats the run as the Mac's first. At the end it opens every app in `swag/daily/first-launch` (one per line, `App Name::what it needs`) all at once, so every sign-in and permission prompt can be done in one sitting. Then it prints a checklist: what each app needs, which listed apps didn't install, and what's left in the terminal (`gh auth login`, then `./slay` again). This happens once per machine.
 
 The App Store step can't check whether you're signed in, because `mas` 7 removed `mas account`. It tries each install and names the ones that fail. Sign in and run `./slay` again.
 
@@ -80,6 +80,33 @@ Release notes come from, in order: a small hand-kept map of URLs for vendors who
 ### Packages from a third-party tap
 
 To install something that isn't in Homebrew's own catalogue, write its full name in `swag/brews` or `swag/casks`: `user/tap/name` (for example `fuzzyideas/tap/barglider`). `./slay` adds the tap and tells Homebrew to trust that one package, not the whole tap, before installing it. Use the same full name with `./slay update <name>`.
+
+### Machine roles: laptops and the server
+
+Each machine has a role, set by one word in `~/.formation-role`. With no file, the role is `daily`.
+
+| Role | Installs | For |
+|---|---|---|
+| `daily` | `swag/<list>` and `swag/daily/<list>` | the laptops |
+| `server` | `swag/<list>` and `swag/server/<list>` | the always-on Intel MacBook |
+
+`swag/` itself holds only what every machine needs: the tools the server's services use (git, gh, tmux, ripgrep, Tailscale, the 1Password CLI, OrbStack). Laptops take `claude-code@latest` from `swag/daily/casks`; the server takes the stable `claude-code` from `swag/server/casks`. Desktop apps, App Store apps and the first-launch checklist live in `swag/daily/`. The role is shown in slay's banner. To make a machine the server:
+
+```sh
+echo server > ~/.formation-role
+```
+
+`FORMATION_ROLE=server ./slay update --check` tries a role for one run.
+
+The server gets its own role because Homebrew moved Intel Macs to [Tier 3](https://docs.brew.sh/Support-Tiers) in September 2026. Homebrew builds no Intel bottles now, so every formula install or upgrade there compiles from source. Homebrew stops running on Intel entirely in September 2027.
+
+### Pins
+
+`swag/pins`, or `swag/<role>/pins`, lists what the update loop must not upgrade, one `name::why` per line. The name is a formula, cask, App Store app or pnpm package, `node` or `nvm`, or a whole source: `formula`, `cask`, `mas` or `pnpm`. Plain `./slay update`, `--yes` and `--check` skip pinned items and print one line per pin. Naming an item (`./slay update git`) upgrades it anyway.
+
+The server pins `formula`, so a routine update never starts hours of compiling. When an upgrade matters, such as a security fix for git, upgrade that one by name.
+
+Pin only what an upgrade has actually broken, and write down what broke, so the pin can be removed once it's fixed.
 
 ## What it sets up
 The setup process will install:
@@ -186,7 +213,7 @@ The setup process will install:
 * [TorBrowser](https://www.torproject.org/projects/torbrowser.html.en) for super secret web browsing.
 </details>
 
-<sub>See [`swag`](swag) for the full list of apps that will be installed. Adjust it to your personal taste.</sub>
+<sub>See [`swag`](swag) for the full list of apps that will be installed: [`swag/daily`](swag/daily) holds the laptop-only ones. Adjust it to your personal taste.</sub>
 
 It should take less than 20 minutes to install (depends on your machine).
 

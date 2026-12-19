@@ -4,7 +4,7 @@
 ###############################################################################
 # INSTALL: pnpm packages
 ###############################################################################
-if [ -e "$cwd/swag/pnpm" ]; then
+if [ -e "$SWAG/pnpm" ]; then
 	chapter "Installing pnpm packages…"
 	pnpm_setup
 
@@ -13,5 +13,5 @@ if [ -e "$cwd/swag/pnpm" ]; then
 		KEY="${pkg%%::*}"
 		VALUE="${pkg##*::}"
 		install_pnpm_packages "$KEY" "$VALUE"
-	done 3< "$cwd/swag/pnpm"
+	done 3< "$SWAG/pnpm"
 fi
