@@ -64,5 +64,6 @@ end
 local configDir = hs.fs.pathToAbsolute(hs.configdir .. "/init.lua"):match("(.*)/")
 dofile(configDir .. "/muesli-clipboard.lua")
 dofile(configDir .. "/muesli-sounds.lua")
+dofile(configDir .. "/freedom-proxy.lua")
 
 hs.alert.show("Copy-on-select active")
