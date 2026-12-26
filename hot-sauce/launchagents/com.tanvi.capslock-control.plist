@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Caps Lock acts as Control on every keyboard. System Settings stores this per
+  keyboard model, so a copied setting misses any other keyboard; hidutil remaps
+  them all, but forgets on restart, so this re-applies it at each login.
+  0x700000039 is Caps Lock, 0x7000000E0 is left Control.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.tanvi.capslock-control</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/bin/hidutil</string>
+		<string>property</string>
+		<string>--set</string>
+		<string>{"UserKeyMapping":[{"HIDKeyboardModifierMappingSrc":0x700000039,"HIDKeyboardModifierMappingDst":0x7000000E0}]}</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+</dict>
+</plist>

@@ -220,6 +220,9 @@ snapshot() {
     none_called "sudo pmset -b"
     called "killall Dock"
     [ "$(grep -c '^defaults write' "$STUB_LOG")" -gt 10 ]
+    # The stubs ran, not the real tools, which would remap the host's keyboard.
+    grep -q '^hidutil property --set {"UserKeyMapping"' "$STUB_LOG"
+    called "activateSettings -u"
 }
 
 @test "25b. on a laptop, the display sleeps after 10 minutes on battery and never on the charger" {
