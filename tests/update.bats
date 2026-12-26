@@ -58,7 +58,7 @@ EOF
 EOF
     # The rename case needs a swag entry under its old name; the real list
     # already says alfred@5, so put the old token back for this world.
-    sed -i '' 's/^alfred@5$/alfred/' "$FORMATION/swag/casks"
+    sed -i '' 's/^alfred@5$/alfred/' "$FORMATION/swag/casks" "$FORMATION/swag/daily/casks"
     json brew-info-cask-alfred.json <<'EOF'
 {"casks":[{"token":"alfred@5","artifacts":[]}]}
 EOF
@@ -538,4 +538,56 @@ EOF
     output_has "Update survey (--check, no changes made)"
     output_lacks "Caching password"
     none_called "brew install"
+}
+
+# swag/pins: `name::why`. Here the server role pins gh; tmux stays upgradable.
+pinned_world() {
+    outdated_world
+    echo server > "$HOME/.formation-role"
+    printf 'gh::2.2.0 breaks auth on the server\n' > "$FORMATION/swag/server/pins"
+}
+
+@test "U-P1. --check: a pinned item is reported as pinned, not as outdated" {
+    pinned_world
+    run_update --check
+    [ "$status" -eq 0 ]
+    output_has "Pinned (2.2.0 breaks auth on the server): gh"
+    output_has "To upgrade one anyway, name it: ./slay update <name>"
+    output_lacks "gh: 2.1.0 -> 2.2.0"
+    output_has "tmux: 3.3 -> 3.4"
+}
+
+@test "U-P2. --yes skips a pinned item; naming it upgrades it anyway" {
+    pinned_world
+    run_update --yes
+    [ "$status" -eq 0 ]
+    not_called "brew upgrade gh"
+    called "brew upgrade tmux"
+
+    reset_log
+    run_update --yes gh
+    [ "$status" -eq 0 ]
+    called "brew upgrade gh"
+    output_lacks "Pinned"
+}
+
+@test "U-P3. a whole source can be pinned: every formula is skipped, casks are not" {
+    pinned_world
+    printf 'formula::no Intel bottles\n' > "$FORMATION/swag/server/pins"
+    echo zed > "$FORMATION/swag/server/casks"  # zed is a daily cask; give the server one
+    run_update --yes
+    [ "$status" -eq 0 ]
+    output_has "Pinned (no Intel bottles): gh, tmux"
+    none_called "brew upgrade gh"
+    none_called "brew upgrade tmux"
+    called "brew upgrade --cask zed"
+}
+
+@test "U-P4. pins in swag/server/ don't apply on a daily machine" {
+    pinned_world
+    rm "$HOME/.formation-role"
+    run_update --yes
+    [ "$status" -eq 0 ]
+    called "brew upgrade gh"
+    output_lacks "Pinned"
 }

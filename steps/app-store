@@ -4,14 +4,13 @@
 ###############################################################################
 # INSTALL: Mac App Store Apps
 ###############################################################################
-chapter "Installing apps from App Store…"
-if ! command -v mas >/dev/null 2>&1; then
-
-	print_warning "Please install mas-cli first: brew install mas. Skipping."
-
+# No list for this role (the server has none): skip the chapter, and don't
+# ask for mas.
+if [ -e "$SWAG/apps" ]; then
+	chapter "Installing apps from App Store…"
+	if ! command -v mas >/dev/null 2>&1; then
+		print_warning "Please install mas-cli first: brew install mas. Skipping."
 	else
-
-	if [ -e "$cwd/swag/apps" ]; then
 		app_store_failed=0
 		# Names can contain spaces ("iA Writer"), so read whole lines.
 		while IFS= read -r app <&3 || [ -n "$app" ]; do
@@ -19,10 +18,9 @@ if ! command -v mas >/dev/null 2>&1; then
 			KEY="${app%%::*}"
 			VALUE="${app##*::}"
 			install_application_via_app_store "$KEY" "$VALUE" || app_store_failed=1
-		done 3< "$cwd/swag/apps"
+		done 3< "$SWAG/apps"
 		if [ "$app_store_failed" = 1 ]; then
 			print_warning "Some App Store apps failed. Are you signed in to the App Store? Sign in, then run ./slay again."
 		fi
 	fi
-
 fi

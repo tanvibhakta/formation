@@ -565,6 +565,37 @@ gem_install_or_update() {
     fi
 }
 
+###############################################################################
+# ROLE: which swag/ lists this machine installs
+###############################################################################
+# Every machine installs swag/<list>. It also installs swag/<role>/<list>,
+# where the role is one word in ~/.formation-role ($FORMATION_ROLE wins).
+# No file means "daily", a laptop. The always-on Intel Mac is "server": it
+# skips the desktop apps, many of which no longer ship for Intel, and the
+# formulae Homebrew now builds from source on Intel (Tier 3 since Sep 2026).
+formation_role() {
+    local role="${FORMATION_ROLE:-}"
+    [ -n "$role" ] || role=$(tr -d '[:space:]' < "$HOME/.formation-role" 2>/dev/null) || true
+    printf '%s' "${role:-daily}"
+}
+
+# Merges swag/<list> and swag/$ROLE/<list> into a new temporary folder and
+# prints its path. Everything after this reads lists from there ($SWAG).
+build_swag() {
+    local dir list f
+    local -a files
+    dir=$(mktemp -d "${TMPDIR:-/tmp}/formation-swag.XXXXXX") || return 1
+    for list in apps brews casks first-launch pnpm pins; do
+        files=()
+        for f in "$cwd/swag/$list" "$cwd/swag/$ROLE/$list"; do
+            if [ -f "$f" ]; then files+=("$f"); fi
+        done
+        (( ${#files} )) || continue
+        awk 1 "${files[@]}" > "$dir/$list"  # awk 1: a last line with no newline can't join the next file's first
+    done
+    printf '%s' "$dir"
+}
+
 # A swag entry written "user/tap/name" comes from a third-party tap. Homebrew
 # lists it as installed under the bare name, and will not load it until the
 # tap is added and the package trusted (https://docs.brew.sh/Tap-Trust).

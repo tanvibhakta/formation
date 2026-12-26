@@ -189,6 +189,7 @@ first_launch_machine() {
     rm -rf "$HOME/Library/Logs/formation"
     printf '1Password::sign in\nGoogle Chrome::sign in to both profiles\n\nNotInstalled::sign in\n' \
         > "$FORMATION/swag/first-launch"
+    rm -f "$FORMATION/swag/daily/first-launch"
     mkdir -p "$HOME/Applications/1Password.app" "$HOME/Applications/Google Chrome.app"
 }
 
@@ -226,4 +227,65 @@ first_launch_machine() {
     run_clean ./slay update --check
     none_called "open -a"
     output_lacks "gh auth login"
+}
+
+# Roles. The lists are pinned here so moving a package between the real
+# swag/, swag/daily/ and swag/server/ lists can't break these tests.
+role_lists() {
+    printf 'git\n' > "$FORMATION/swag/brews"
+    printf 'emacs\n' > "$FORMATION/swag/daily/brews"
+    printf 'tailscale\n' > "$FORMATION/swag/server/brews"
+    rm -f "$FORMATION/swag/apps" "$FORMATION/swag/server/apps"
+    printf '803453959::Slack\n' > "$FORMATION/swag/daily/apps"
+    : > "$FAKE/brew-formulae"
+    : > "$FAKE/mas-installed"
+}
+
+@test "R1. no ~/.formation-role: daily, installs swag/ and swag/daily/" {
+    role_lists
+    run_slay
+    [ "$status" -eq 0 ]
+    output_has "role: daily"
+    called "brew install git"
+    called "brew install emacs"
+    not_called "brew install tailscale"
+    called "mas install 803453959"
+}
+
+@test "R2. server role: installs swag/ and swag/server/, skips swag/daily/ and the App Store" {
+    role_lists
+    echo server > "$HOME/.formation-role"
+    run_slay
+    [ "$status" -eq 0 ]
+    output_has "role: server"
+    called "brew install git"
+    called "brew install tailscale"
+    not_called "brew install emacs"
+    output_lacks "Installing apps from App Store"
+    none_called "mas"
+}
+
+@test "R3. FORMATION_ROLE wins over ~/.formation-role" {
+    role_lists
+    echo server > "$HOME/.formation-role"
+    run_slay FORMATION_ROLE=daily
+    [ "$status" -eq 0 ]
+    called "brew install emacs"
+    not_called "brew install tailscale"
+}
+
+@test "R4. unknown role: names the valid ones, installs nothing, leaves no temp folder" {
+    echo homeserver > "$HOME/.formation-role"
+    run_slay
+    [ "$status" -eq 1 ]
+    output_has "Unknown role 'homeserver'"
+    output_has "daily, server"
+    none_called "brew"
+}
+
+@test "R5. the merged lists are removed when slay exits" {
+    mkdir -p "$FAKE/tmp"
+    run_slay TMPDIR="$FAKE/tmp"
+    [ "$status" -eq 0 ]
+    [ -z "$(ls -A "$FAKE/tmp")" ]
 }

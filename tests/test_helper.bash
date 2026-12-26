@@ -27,7 +27,7 @@ formation_setup_file() {
     # Pin the list entries the pnpm and App Store tests rely on, so editing the
     # real swag/ lists (moving a package to Homebrew, say) can't break them.
     printf 'imageoptim-cli::imageOptim\nnetlify-cli::netlify\n' > "$REPO_CACHE/swag/pnpm"
-    grep -q '^803453959::' "$REPO_CACHE/swag/apps" || echo '803453959::Slack' >> "$REPO_CACHE/swag/apps"
+    grep -q '^803453959::' "$REPO_CACHE/swag/daily/apps" || echo '803453959::Slack' >> "$REPO_CACHE/swag/daily/apps"
 }
 
 setup() {
@@ -55,9 +55,20 @@ setup() {
     provision_machine
 }
 
+# A list as slay merges it for the default role (daily): swag/<list>, then
+# swag/daily/<list>. Prints nothing when neither file exists.
+swag_merged() {
+    local f; local -a files=()
+    for f in "$FORMATION/swag/$1" "$FORMATION/swag/daily/$1"; do
+        [ -f "$f" ] && files+=("$f")
+    done
+    [ ${#files[@]} -gt 0 ] && awk 1 "${files[@]}"
+    return 0
+}
+
 # swag/<brews|casks> as `brew list` would print it once everything is
 # installed: a tapped "user/tap/name" entry appears under its bare name.
-swag_as_installed() { sed 's|.*/||' "$FORMATION/swag/$1"; }
+swag_as_installed() { swag_merged "$1" | sed 's|.*/||'; }
 
 # Default state: a machine that has already been set up once by slay.
 provision_machine() {
@@ -68,9 +79,9 @@ provision_machine() {
     cp "$FIXTURES/nvm.sh" "$HOME/.nvm/nvm.sh"
     swag_as_installed brews > "$FAKE/brew-formulae"
     swag_as_installed casks > "$FAKE/brew-casks"
-    sed 's/::/ /' "$FORMATION/swag/apps" > "$FAKE/mas-installed"
+    swag_merged apps | sed 's/::/ /' > "$FAKE/mas-installed"
     local pkg
-    for pkg in $(cat "$FORMATION/swag/pnpm"); do
+    for pkg in $(swag_merged pnpm); do
         printf '#!/bin/sh\n' > "$HOME/Library/pnpm/${pkg##*::}"
         chmod +x "$HOME/Library/pnpm/${pkg##*::}"
     done
